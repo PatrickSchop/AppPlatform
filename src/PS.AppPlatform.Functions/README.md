@@ -29,11 +29,15 @@ If you need to customize an endpoint, add this to your app's `.csproj` **before*
 
 Then copy the endpoint you want to modify from this package's `endpoints/` folder into your app and implement it however you like.
 
-## ProjectReference warning
+## ProjectReference consumption
 
-This package **requires PackageReference consumption**. If you use `ProjectReference` instead, the auto-import targets file doesn't run, and the shims won't compile. Only `PackageReference` triggers the targets-based injection.
+This package normally injects via auto-imported targets when consumed as a `PackageReference`. If you use `ProjectReference` instead (as in-repo apps do), import the targets file explicitly in your app's `.csproj`:
 
-(SampleApp in the repo uses `ProjectReference` + explicit `<Compile Include>` because it's a proof-of-concept, not a real consumer.)
+```xml
+<Import Project="<path-to-repo>/build/InRepoApp.targets" />
+```
+
+This import must come after any `<PropertyGroup>` entries (so that properties like `<PlatformTenancy>` are set before item inclusion). In-repo apps get exactly the same shims and logic as a PackageReference consumer, with the same support for `<PlatformTenancy>true</PlatformTenancy>` to include tenancy shims.
 
 ## Docs
 

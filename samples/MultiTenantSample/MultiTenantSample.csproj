@@ -22,17 +22,6 @@
     <ProjectReference Include="..\..\src\PS.AppPlatform\PS.AppPlatform.csproj" />
   </ItemGroup>
 
-  <!--
-    ProjectReference does not flow build/*.targets the way PackageReference does, so the
-    shims are included explicitly here, including the tenancy shims that <PlatformTenancy>
-    would otherwise inject automatically for a PackageReference consumer. See
-    src/PS.AppPlatform.Functions/README.md.
-  -->
-  <ItemGroup>
-    <Compile Include="..\..\src\PS.AppPlatform.Functions\endpoints\*.cs" Visible="false" />
-    <Compile Include="..\..\src\PS.AppPlatform.Functions\endpoints\tenancy\*.cs" Visible="false" />
-  </ItemGroup>
-
   <ItemGroup>
     <None Update="host.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="local.settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
@@ -40,5 +29,7 @@
     <Content Include="appsettings.development.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Database\Scripts\**\*.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Import Project="..\..\build\InRepoApp.targets" />
 
 </Project>

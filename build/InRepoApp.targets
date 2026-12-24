@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    For apps inside this repository, which reference the platform with a ProjectReference.
+    A ProjectReference does not import a package's build/*.targets the way a PackageReference does,
+    so import the shim targets directly: in-repo apps then get exactly the shims a package consumer
+    gets, including the tenancy shims when the project sets <PlatformTenancy>true</PlatformTenancy>.
+
+    Usage, at the end of the app's .csproj:
+      <Import Project="$(MSBuildThisFileDirectory)..\..\build\InRepoApp.targets" />
+    (adjust the relative path to the repo root).
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)..\src\PS.AppPlatform.Functions\build\PS.AppPlatform.Functions.targets" />
+</Project>
