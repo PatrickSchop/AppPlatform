@@ -17,11 +17,14 @@ describe('ps-* class hooks', () => {
     const used = new Set<string>();
     for (const file of sources(resolve(process.cwd(), 'src/lib'))) {
       for (const m of readFileSync(file, 'utf8').matchAll(/class="([^"]+)"/g)) {
-        for (const cls of m[1].split(/\s+/)) if (cls.startsWith('ps-')) used.add(cls);
+        for (const cls of m[1].split(/\s+/)) if (cls.startsWith('ps-') && !cls.includes('{')) used.add(cls);
       }
     }
     expect(used.size).toBeGreaterThan(0);
     const missing = [...used].filter(cls => !css.includes(`.${cls}`));
     expect(missing).toEqual([]);
+    expect(css).toContain('.ps-toast-info');
+    expect(css).toContain('.ps-toast-error');
+    expect(css).toContain('.ps-toast-warning');
   });
 });

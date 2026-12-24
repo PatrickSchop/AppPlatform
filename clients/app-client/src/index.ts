@@ -17,6 +17,7 @@ export {
   type HealthResponse,
   type WaitForDatabaseOptions,
 } from './database-wait.js';
+export { describeApiError, type DescribeApiErrorOptions } from './describe-error.js';
 
 import { loadConfig, type AppConfig } from './config.js';
 import { ApiClient } from './api-client.js';

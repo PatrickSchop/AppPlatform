@@ -136,6 +136,30 @@ Polling pauses while the tab is hidden (`document.hidden`). Time spent hidden do
 
 `createPlatformClient()` does not wait for the database. Waiting is your app's decision — most apps wait in the root component before showing content (see framework guides below).
 
+## Showing errors
+
+API errors follow the platform contract: `{ "error": "<code>", "message"?: "<text>" }`.
+
+Use `describeApiError()` to turn any error into a user-facing sentence:
+
+```typescript
+import { describeApiError, type DescribeApiErrorOptions } from '@patrickschop/app-client';
+
+const errorMessages: Record<string, string> = {
+  last_admin: 'This would leave no administrator',
+  account_locked: 'Your account is locked',
+};
+
+try {
+  await api.post('/api/users', { name: 'Alice' });
+} catch (error) {
+  const message = describeApiError(error, { codeMessages: errorMessages });
+  console.log(message); // "This would leave no administrator" or "The API returned HTTP 409."
+}
+```
+
+The function handles errors from `ApiClient.post()` / `.get()` / etc., plain objects with `{ status, body }` shape (from other libraries), and network failures. Access the error code directly with `error.code` on `ApiError` instances.
+
 ## Runtime dependencies
 
 **Zero.** All dependencies are dev-only (`typescript`, `vitest`, `@azure/msal-browser` for testing).

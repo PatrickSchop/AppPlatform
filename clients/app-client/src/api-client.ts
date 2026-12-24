@@ -21,6 +21,12 @@ export class ApiError extends Error {
     this.status = status;
     this.body = body;
   }
+
+  /** The `error` code of the response body ({ "error": "<code>" }), or null when there is none. */
+  get code(): string | null {
+    const value = (this.body as { error?: unknown } | null)?.error;
+    return typeof value === 'string' ? value : null;
+  }
 }
 
 export class ApiClient {

@@ -13,3 +13,5 @@ export * from './lib/components/tenancy/not-registered.component';
 export { whenPlatformClientReady } from './lib/provide-app-platform';
 export * from './lib/database-status.service';
 export * from './lib/components/startup/startup.component';
+export * from './lib/toast/toast.service';
+export * from './lib/toast/toast.component';

@@ -80,6 +80,36 @@ Style the following CSS classes:
 - `.ps-task-progress-bar` — progress bar container
 - `.ps-task-progress-fill` — filled progress bar
 - `.ps-task-percentage` — percentage text
+## Toasts
+
+Short messages in the corner of the screen. Place `<ps-toast />` once in your root template, then call `inject(ToastService).show(...)` to display messages:
+
+```typescript
+export class MyComponent {
+  private toast = inject(ToastService);
+
+  async loadData(): Promise<void> {
+    try {
+      await this.api.get('/api/data');
+    } catch (error) {
+      this.toast.show('Failed to load data', 'error');
+    }
+  }
+
+  success(): void {
+    this.toast.show('Data saved!', 'info', 3000);
+  }
+}
+```
+
+**API:**
+- `show(message: string, type?: 'info' | 'error' | 'warning', durationMs?: number)` — Show a toast. Defaults: type `'info'`, duration `5000` ms.
+- `remove(id: string)` — Dismiss a specific toast.
+
+Style the following CSS classes:
+- `.ps-toast-container` — container with `aria-live="polite"`
+- `.ps-toast` — individual toast
+- `.ps-toast-info`, `.ps-toast-error`, `.ps-toast-warning` — type variants
 
 ## Waiting for the database
 
