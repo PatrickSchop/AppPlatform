@@ -15,6 +15,8 @@ public interface IDatabaseMigrator
     Task<IReadOnlyList<string>> GetAvailableScriptsAsync(CancellationToken ct = default);
     Task<IReadOnlyList<string>> GetAppliedScriptsAsync(CancellationToken ct = default);
     Task<bool> CanConnectAsync(CancellationToken ct = default);
+    /// <summary>Opens and closes one connection and says why it failed, if it did.</summary>
+    Task<ConnectionProbe> ProbeConnectionAsync(CancellationToken ct = default);
     Task<IReadOnlyList<string>> ValidateTenancyConventionsAsync(CancellationToken ct = default);
 }
 
@@ -321,6 +323,27 @@ END";
         catch
         {
             return false;
+        }
+    }
+
+    public async Task<ConnectionProbe> ProbeConnectionAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+            // OpenConnectionAsync, not Database.CanConnectAsync: the latter returns false for some
+            // failures instead of throwing, and then there is no error number to classify.
+            await context.Database.OpenConnectionAsync(ct);
+            await context.Database.CloseConnectionAsync();
+            return ConnectionProbe.Ok;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return ConnectionProbeClassifier.Classify(ex);
         }
     }
 

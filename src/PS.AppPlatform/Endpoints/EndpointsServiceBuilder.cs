@@ -11,6 +11,7 @@ public static class EndpointsServiceBuilder
     /// </summary>
     public static void AddEndpointServices(this IServiceCollection services)
     {
+        services.AddSingleton<DatabaseHealthProbe>();
         services.AddScoped<IConfigurationEndpoints, ConfigurationEndpoints>();
         services.AddScoped<IHealthEndpoints, HealthEndpoints>();
         services.AddScoped<IBackgroundTaskEndpoints, BackgroundTaskEndpoints>();

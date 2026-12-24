@@ -93,6 +93,10 @@ uses: PatrickSchop/AppPlatform/.github/workflows/app-deploy.yaml@v0.1.0
 
 This isolates you from breaking changes but requires manual updates to get improvements and bug fixes.
 
+## Database migrations
+
+The deploy automatically runs database migrations via `dotnet run -- --migrate` on the shared SQL server. The command returns different exit codes to signal whether the failure is transient and can be retried. Transient failures (like a paused serverless database resuming) return exit code 3; permanent failures (login, firewall, wrong database) return exit code 1 and fail the deploy immediately. The workflow retries exit code 3 up to eight times. For details see [Command-line exit codes](../../src/PS.AppPlatform/README.md#command-line-exit-codes) in the platform README.
+
 ## Common Failures
 
 ### 401: Unauthorized restoring platform packages

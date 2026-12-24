@@ -100,10 +100,10 @@ public class CommandLineTests
     }
 
     [Fact]
-    public async Task Migrate_ReturnsDatabaseUnavailableCode_WhenTheFirstConnectionFails()
+    public async Task Migrate_ReturnsDatabaseUnavailableCode_WhenTheFirstConnectionFailsTransiently()
     {
         var migrator = Substitute.For<IDatabaseMigrator>();
-        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(false);
+        migrator.ProbeConnectionAsync(Arg.Any<CancellationToken>()).Returns(new ConnectionProbe(false, true, "40613"));
         using var provider = new ServiceCollection().AddSingleton(migrator).BuildServiceProvider();
 
         var exitCode = await new MigrateCommand().RunAsync(new PlatformCommandArgs(new[] { "--migrate" }), provider, CancellationToken.None);
@@ -116,7 +116,7 @@ public class CommandLineTests
     public async Task Migrate_ReturnsAnotherCode_WhenTheMigrationFailsAfterConnecting()
     {
         var migrator = Substitute.For<IDatabaseMigrator>();
-        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(true);
+        migrator.ProbeConnectionAsync(Arg.Any<CancellationToken>()).Returns(ConnectionProbe.Ok);
         migrator.InitializeDatabaseAsync(Arg.Any<CancellationToken>())
             .Returns(new MigrationResult { Success = false, CanConnect = true, Message = "script 003 failed" });
         using var provider = new ServiceCollection().AddSingleton(migrator).BuildServiceProvider();
@@ -125,6 +125,20 @@ public class CommandLineTests
 
         Assert.Equal(MigrateCommand.MigrationFailedExitCode, exitCode);
         Assert.NotEqual(MigrateCommand.DatabaseUnavailableExitCode, exitCode);
+    }
+
+    [Fact]
+    public async Task Migrate_ReturnsFailedCode_WhenTheConnectionFailsPermanently()
+    {
+        var migrator = Substitute.For<IDatabaseMigrator>();
+        migrator.ProbeConnectionAsync(Arg.Any<CancellationToken>())
+            .Returns(new ConnectionProbe(false, false, "Login failed for user"));
+        using var provider = new ServiceCollection().AddSingleton(migrator).BuildServiceProvider();
+
+        var exitCode = await new MigrateCommand().RunAsync(new PlatformCommandArgs(new[] { "--migrate" }), provider, CancellationToken.None);
+
+        Assert.Equal(MigrateCommand.MigrationFailedExitCode, exitCode);
+        await migrator.DidNotReceive().InitializeDatabaseAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

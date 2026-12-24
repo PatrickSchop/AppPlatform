@@ -99,6 +99,19 @@ az deployment group create `
   --parameters appName=<app> customDomain=<app>.PS.nl
 ```
 
+## Migrations during deployment
+
+The deploy runs `dotnet run -- --migrate` to initialize or upgrade the database schema. The command connects first (before any migration) and distinguishes between transient and permanent connection failures:
+
+| Code | Meaning | Retry? |
+|---|---|---|
+| 0 | success | |
+| 1 | failed: migration error, convention violation, or a connection error that is not transient (login, firewall, wrong database) | no |
+| 2 | no or unknown command | no |
+| 3 | database temporarily unavailable before anything ran (for example a paused serverless database resuming) | yes |
+
+A serverless database (the free offer) is paused when idle and can take up to a minute to resume. The first connection starts the resume and returns exit code 3. The workflow automatically retries exit code 3 eight times at 20-second intervals, allowing the database time to wake up. Exit code 1 fails the deploy immediately.
+
 ## Teardown
 
 To completely remove the app and reclaim resources:

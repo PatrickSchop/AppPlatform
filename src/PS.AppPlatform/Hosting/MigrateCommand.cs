@@ -10,9 +10,11 @@ public sealed class MigrateCommand : IPlatformCommand
     public const int MigrationFailedExitCode = 1;
 
     /// <summary>
-    /// Exit code: the first connection to the database failed, before any migration ran. A serverless
-    /// database that was paused answers this way while it resumes, so the caller may retry. It is the
-    /// only exit code that is safe to retry blindly; nothing was changed.
+    /// Exit code: the first connection to the database failed for a transient reason (see
+    /// <see cref="ConnectionProbeClassifier.TransientErrorNumbers"/>), before any migration ran. A
+    /// serverless database that was paused answers this way while it resumes, so the caller may retry.
+    /// Nothing was changed. A login failure, a firewall block or a wrong database name returns
+    /// <see cref="MigrationFailedExitCode"/> instead, because retrying cannot fix those.
     /// </summary>
     public const int DatabaseUnavailableExitCode = 3;
 
@@ -22,14 +24,17 @@ public sealed class MigrateCommand : IPlatformCommand
     {
         var migrator = services.GetRequiredService<IDatabaseMigrator>();
 
-        // The attempt that wakes a paused database. Kept apart from the migration so that only
-        // this failure gets its own exit code; anything after a connection was made is a real error.
-        if (!await migrator.CanConnectAsync(ct))
+        // The attempt that wakes a paused database. Kept apart from the migration so that only a
+        // transient failure here gets the retryable exit code; anything else is a real error.
+        var probe = await migrator.ProbeConnectionAsync(ct);
+        if (!probe.Available)
         {
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine("Database unavailable: could not connect (it may be resuming from a pause, or may not exist).");
+            Console.ForegroundColor = probe.Transient ? ConsoleColor.Yellow : ConsoleColor.Red;
+            Console.WriteLine(probe.Transient
+                ? $"Database unavailable (it may be resuming from a pause): {probe.Reason}"
+                : $"Cannot connect to the database: {probe.Reason}");
             Console.ResetColor();
-            return DatabaseUnavailableExitCode;
+            return probe.Transient ? DatabaseUnavailableExitCode : MigrationFailedExitCode;
         }
 
         var result = await migrator.InitializeDatabaseAsync(ct);

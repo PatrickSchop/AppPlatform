@@ -151,8 +151,11 @@ jobs:
 
       # A serverless database (the free offer) is paused when idle and needs up to a minute to
       # resume; the first connection attempt starts the resume and fails. --migrate tries that
-      # connection first and exits with 3 when it fails, before touching anything. Only exit
-      # code 3 is retried: any other failure is a real migration error and fails the deploy at once.
+      # connection first and exits with 3 only for a transient failure (database resuming, service
+      # busy), before touching anything. A login failure, firewall block or wrong database name exits
+      # with 1 and fails the deploy at once. Only exit code 3 is retried.
+      # The post-migration and --register steps below run after a successful migrate, when the
+      # database is awake, so they need no retry of their own.
       # (sqlcmd is not on ubuntu-latest, so the app's own command does the connecting.)
       - name: Run migrations (waits for a paused database to resume)
         if: ${{ inputs.run_migrations }}

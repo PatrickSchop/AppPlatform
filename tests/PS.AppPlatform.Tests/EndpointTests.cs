@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
+using NSubstitute;
 using PS.AppPlatform.Data;
 using PS.AppPlatform.Endpoints;
 using PS.AppPlatform.Hosting;
@@ -232,6 +233,73 @@ public class EndpointTests
         var tenancy = Assert.IsType<Dictionary<string, object>>(webApp["tenancy"]);
 
         Assert.Equal("Single", tenancy["mode"]);
+    }
+
+    [Fact]
+    public async Task HealthEndpoints_returns_database_ok_when_checkDatabase_true()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["health:checkDatabase"] = "true",
+            })
+            .Build();
+
+        var migrator = Substitute.For<IDatabaseMigrator>();
+        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(config);
+        services.AddSingleton(migrator);
+        var sp = services.BuildServiceProvider();
+
+        var logger = sp.GetRequiredService<ILogger<HealthEndpoints>>();
+        var hostingEnv = Substitute.For<IHostingEnvironment>();
+        var probe = new DatabaseHealthProbe(sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<DatabaseHealthProbe>>());
+
+        var endpoint = new HealthEndpoints(logger, config, hostingEnv, probe);
+
+        var request = new DefaultHttpContext().Request;
+        var result = (OkObjectResult)await endpoint.GetHealthAsync(request);
+
+        var databaseValue = result.Value!.GetType().GetProperty("database")!.GetValue(result.Value);
+        Assert.Equal("ok", databaseValue);
+    }
+
+    [Fact]
+    public async Task HealthEndpoints_returns_database_skipped_when_checkDatabase_false()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["health:checkDatabase"] = "false",
+            })
+            .Build();
+
+        var migrator = Substitute.For<IDatabaseMigrator>();
+        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(true);
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(config);
+        services.AddSingleton(migrator);
+        var sp = services.BuildServiceProvider();
+
+        var logger = sp.GetRequiredService<ILogger<HealthEndpoints>>();
+        var hostingEnv = Substitute.For<IHostingEnvironment>();
+        var probe = new DatabaseHealthProbe(sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<DatabaseHealthProbe>>());
+
+        var endpoint = new HealthEndpoints(logger, config, hostingEnv, probe);
+
+        var request = new DefaultHttpContext().Request;
+        var result = (OkObjectResult)await endpoint.GetHealthAsync(request);
+
+        var databaseValue = result.Value!.GetType().GetProperty("database")!.GetValue(result.Value);
+        Assert.Equal("skipped", databaseValue);
+
+        // Verify migrator was never called
+        await migrator.DidNotReceive().CanConnectAsync(Arg.Any<CancellationToken>());
     }
 }
 

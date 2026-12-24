@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
-using PS.AppPlatform.Data;
 using PS.AppPlatform.Hosting;
 
 namespace PS.AppPlatform.Endpoints;
@@ -12,18 +11,18 @@ public sealed class HealthEndpoints : IHealthEndpoints
     private readonly ILogger<HealthEndpoints> _logger;
     private readonly IConfiguration _configuration;
     private readonly IHostingEnvironment _hostingEnvironment;
-    private readonly IDatabaseMigrator? _databaseMigrator;
+    private readonly DatabaseHealthProbe? _databaseHealthProbe;
 
     public HealthEndpoints(
         ILogger<HealthEndpoints> logger,
         IConfiguration configuration,
         IHostingEnvironment hostingEnvironment,
-        IDatabaseMigrator? databaseMigrator = null)
+        DatabaseHealthProbe? databaseHealthProbe = null)
     {
         _logger = logger;
         _configuration = configuration;
         _hostingEnvironment = hostingEnvironment;
-        _databaseMigrator = databaseMigrator;
+        _databaseHealthProbe = databaseHealthProbe;
     }
 
     public async Task<IActionResult> GetHealthAsync(HttpRequest request, CancellationToken ct = default)
@@ -35,27 +34,9 @@ public sealed class HealthEndpoints : IHealthEndpoints
             var databaseStatus = "skipped";
             var checkDatabase = _configuration.GetValue<bool>("health:checkDatabase", false);
 
-            if (checkDatabase && _databaseMigrator != null)
+            if (checkDatabase && _databaseHealthProbe != null)
             {
-                // Check database with a timeout
-                using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-                {
-                    cts.CancelAfter(TimeSpan.FromSeconds(2));
-                    try
-                    {
-                        var canConnect = await _databaseMigrator.CanConnectAsync(cts.Token);
-                        databaseStatus = canConnect ? "ok" : "unavailable";
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        databaseStatus = "unavailable";
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Error checking database health");
-                        databaseStatus = "unavailable";
-                    }
-                }
+                databaseStatus = await _databaseHealthProbe.GetStatusAsync();
             }
 
             var version = GetPlatformVersion();

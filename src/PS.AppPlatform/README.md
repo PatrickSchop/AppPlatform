@@ -38,6 +38,19 @@ The platform reads these sections from `appsettings.json`:
 - **Auth**: Default-deny, Functions-native `[Authorize]` attributes, role enforcement, CORS-first.
 - **LLM** (optional): Text parsing via Azure OpenAI with automatic retry.
 
+## Command-line exit codes
+
+| Code | Meaning | Retry? |
+|---|---|---|
+| 0 | success | |
+| 1 | failed: migration error, convention violation, or a connection error that is not transient (login, firewall, wrong database) | no |
+| 2 | no or unknown command | no |
+| 3 | database temporarily unavailable before anything ran (for example a paused serverless database resuming) | yes |
+
+## Health endpoint
+
+The `/api/health` endpoint returns `{ "status": "ok", "database": "..." }`. The `database` field is `"skipped"` unless `health:checkDatabase=true` is set in configuration. The probe result is cached: 30 seconds when `"ok"`, 3 seconds when `"unavailable"`. At most one probe runs at a time per instance; concurrent requests wait for and reuse the same probe result. This design is necessary because the endpoint is anonymous — without caching and single-flight, anyone could keep a serverless database awake or burn its free allowance. See [security.md](../../docs/security.md) for details.
+
 ## Docs
 
 See [the repository](https://github.com/PatrickSchop/AppPlatform) for detailed architecture and runbooks.
