@@ -388,6 +388,42 @@ If registration fails (the deployer is not trusted, the management app is down) 
 before the new code is published. The deploy also stops up front when `register` is true and
 `management_url` or `management_audience` is empty.
 
+### `AddTenantDirectory<T>()`
+
+When `tenancy:directory` is `local`, the app supplies its own `ITenantDirectory` implementation
+(typically one that queries its own database, like `LocalRegistryTenantDirectory`). Call
+`AddTenantDirectory<T>()` **after** `AddPlatformTenancy` to register it:
+
+```csharp
+builder.Services.AddPlatformTenancy(builder.Configuration);
+builder.Services.AddTenantDirectory<LocalRegistryTenantDirectory>();
+```
+
+**What it does:**
+- Registers `T` with the DI container.
+- Wraps it in `CachingTenantDirectory`, so all caching behaviour (`tenancy:cacheDuration`, default
+  5 minutes; stale-if-error; concurrent miss coalescing) applies automatically — no extra code
+  needed.
+- Calling it twice with different types is safe: the last call wins (via `Replace`).
+
+**Lifetime parameter** (default: `Scoped`):
+
+| Lifetime | Use when |
+|---|---|
+| `Scoped` (default) | The directory depends on a scoped service such as a `DbContext`. |
+| `Singleton` | The directory caches state in a field, e.g. an OAuth access token. |
+
+Pass `ServiceLifetime.Singleton` explicitly when needed:
+
+```csharp
+builder.Services.AddTenantDirectory<ManagementApiTenantDirectory>(ServiceLifetime.Singleton);
+```
+
+**Missing registration fails at start.** If `tenancy:directory` is `local` and no `ITenantDirectory`
+was registered (i.e. `AddTenantDirectory` was never called), the host throws an
+`InvalidOperationException` during startup — not at the first request. The order of the two calls
+does not matter; the check runs at host start after all registrations are complete.
+
 ## Operator runbook
 
 Tenancy settings are validated when the app starts. The `tenancy:directory` value must be one of

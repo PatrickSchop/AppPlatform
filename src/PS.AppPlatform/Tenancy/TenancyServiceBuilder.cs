@@ -62,23 +62,13 @@ public static class TenancyServiceBuilder
                 services.AddValidatedOptions<ManagementDirectoryOptions>(
                     configuration, ManagementDirectoryOptions.SectionName, ValidateManagementDirectory);
                 services.AddHttpClient("ps-registry");
-                services.AddSingleton<ManagementApiTenantDirectory>();
-                services.AddSingleton<ITenantDirectory>(sp =>
-                    new CachingTenantDirectory(
-                        sp.GetRequiredService<IServiceScopeFactory>(),
-                        sp.GetRequiredService<IOptions<TenancyOptions>>(),
-                        sp.GetRequiredService<ILogger<CachingTenantDirectory>>(),
-                        typeof(ManagementApiTenantDirectory)));
+                // Singleton: it caches its access token for the management API.
+                services.AddTenantDirectory<ManagementApiTenantDirectory>(ServiceLifetime.Singleton);
                 break;
             case "local":
-                // The app must register its own ITenantDirectory implementation (e.g. LocalRegistryTenantDirectory).
-                // We register a sentinel so that forgetting to do so produces a clear startup error instead of a
-                // cryptic "service not registered" DI exception.
-                services.TryAdd(ServiceDescriptor.Scoped<ITenantDirectory>(_ =>
-                    throw new InvalidOperationException(
-                        "tenancy:directory is 'local' but no ITenantDirectory was registered. " +
-                        "The app must call services.AddScoped<ITenantDirectory, LocalRegistryTenantDirectory>() " +
-                        "(or another implementation) after AddPlatformTenancy.")));
+                // The app registers its own directory with services.AddTenantDirectory<T>() after
+                // this call. The check runs at host start, so the order of the calls does not matter.
+                services.AddHostedService<TenantDirectoryRegistrationCheck>();
                 break;
         }
 
@@ -86,6 +76,27 @@ public static class TenancyServiceBuilder
         // that calls it first would otherwise keep None and run with tenancy silently off.
         services.Replace(ServiceDescriptor.Singleton(typeof(TenancyMode), manifest.Tenancy));
 
+        return services;
+    }
+
+    /// <summary>
+    /// Registers <typeparamref name="TDirectory"/> as the source of memberships, behind the platform's
+    /// cache (CachingTenantDirectory: tenancy:cacheDuration, stale-if-error, concurrent miss coalescing).
+    /// Use it for tenancy:directory = "local", after AddPlatformTenancy. Scoped suits a directory that
+    /// uses a DbContext; use Singleton for one that keeps state such as a token.
+    /// </summary>
+    public static IServiceCollection AddTenantDirectory<TDirectory>(
+        this IServiceCollection services,
+        ServiceLifetime directoryLifetime = ServiceLifetime.Scoped)
+        where TDirectory : class, ITenantDirectory
+    {
+        services.Add(new ServiceDescriptor(typeof(TDirectory), typeof(TDirectory), directoryLifetime));
+        services.Replace(ServiceDescriptor.Singleton<ITenantDirectory>(sp =>
+            new CachingTenantDirectory(
+                sp.GetRequiredService<IServiceScopeFactory>(),
+                sp.GetRequiredService<IOptions<TenancyOptions>>(),
+                sp.GetRequiredService<ILogger<CachingTenantDirectory>>(),
+                typeof(TDirectory))));
         return services;
     }
 
