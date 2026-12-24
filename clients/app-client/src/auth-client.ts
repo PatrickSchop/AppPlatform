@@ -1,3 +1,5 @@
+import type { AccountClaims, PlatformAuth } from './contracts.js';
+
 export interface AuthClientOptions {
   tenantId: string;
   clientId: string;
@@ -12,7 +14,7 @@ export interface AccountInfo {
   homeAccountId?: string;
 }
 
-export class AuthClient {
+export class AuthClient implements PlatformAuth {
   private msal: any;
   private scopes: string[];
   private account: AccountInfo | null = null;
@@ -76,6 +78,12 @@ export class AuthClient {
 
   getAccount(): AccountInfo | null {
     return this.account;
+  }
+
+  /** oid and tid of the active account, from the ID token claims MSAL already validated. */
+  getAccountClaims(): AccountClaims {
+    const claims = this.msal.getActiveAccount()?.idTokenClaims as { oid?: string; tid?: string } | undefined;
+    return { oid: claims?.oid ?? null, tid: claims?.tid ?? null };
   }
 
   /** Message of a sign-in that failed on return from the identity provider, if any. */

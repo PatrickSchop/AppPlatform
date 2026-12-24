@@ -1,11 +1,12 @@
 import { Injectable, OnDestroy, signal, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import type { BackgroundTask, TaskPoller } from '@patrickschop/app-client';
+import type { BackgroundTask } from '@patrickschop/app-client';
 import { Observable } from 'rxjs';
+import { TASK_POLLER } from './injection-tokens';
 
 @Injectable({ providedIn: 'root' })
 export class BackgroundTaskService implements OnDestroy {
-  private poller: TaskPoller = inject('TASK_POLLER' as any);
+  private poller = inject(TASK_POLLER);
   private tasksSignal = signal<readonly BackgroundTask[]>([]);
 
   readonly tasks = this.tasksSignal.asReadonly();

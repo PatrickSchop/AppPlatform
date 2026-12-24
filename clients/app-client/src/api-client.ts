@@ -1,3 +1,5 @@
+import type { PlatformApi } from './contracts.js';
+
 export interface ApiClientOptions {
   baseUrl: string;
   getAccessToken?: () => Promise<string | null>;
@@ -29,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-export class ApiClient {
+export class ApiClient implements PlatformApi {
   private baseUrl: string;
   private getAccessToken: () => Promise<string | null>;
   private fetchImpl: typeof fetch;

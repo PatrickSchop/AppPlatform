@@ -24,6 +24,10 @@ if (auth?.isSignedIn()) {
   console.log('Signed in as', auth.getAccount()?.name);
 }
 
+// Read identity claims (display only — never decode the access token in the browser)
+const claims = auth?.getAccountClaims();
+console.log('Object id:', claims?.oid, 'Tenant id:', claims?.tid);
+
 // Make an API call
 const data = await api.get('/api/data');
 
@@ -32,6 +36,17 @@ tasks.subscribe((tasks) => {
   console.log('Tasks:', tasks);
 });
 ```
+
+### Account claims
+
+`auth?.getAccountClaims()` returns the object id (`oid`) and tenant id (`tid`) of the signed-in
+account, read from the ID token claims that MSAL already validated. The shape is
+`{ oid: string | null; tid: string | null }`; both are `null` when there is no active account.
+
+**Display only.** These claims are safe to show in the UI (e.g. "Signed in as user `o` of tenant
+`t`"). Never decode access tokens in the browser — they are meant for the API; exposing them would
+leak the resource scopes and roles granted to the client. The API receives the access token as a
+bearer header, validates it, and returns only the data the client is entitled to see.
 
 ### Configuration contract
 

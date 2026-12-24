@@ -8,7 +8,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([platformAuthInterceptor as any])),
+    provideHttpClient(withInterceptors([platformAuthInterceptor])),
     provideAppPlatform(),
     provideTenancy(),
   ],

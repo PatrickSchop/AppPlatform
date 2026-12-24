@@ -15,7 +15,7 @@ export const DATABASE_WAIT_OPTIONS = new InjectionToken<WaitForDatabaseOptions>(
 export class DatabaseStatusService {
   private readonly router = inject(Router);
   private readonly store = new DatabaseStatusStore(
-    inject(API_CLIENT) as { get<T>(path: string): Promise<T> },
+    inject(API_CLIENT),
     inject(DATABASE_WAIT_OPTIONS, { optional: true }) ?? {},
   );
   private readonly state = signal<DatabaseStatus>(this.store.getStatus());

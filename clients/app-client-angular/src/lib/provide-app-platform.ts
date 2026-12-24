@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { HTTP_INTERCEPTORS } from '@angular/common/http';
 import { createPlatformClient } from '@patrickschop/app-client';
-import { APP_CONFIG, API_CLIENT, AUTH_CLIENT, TENANT_SESSION } from './injection-tokens';
+import { APP_CONFIG, API_CLIENT, AUTH_CLIENT, TASK_POLLER, TENANT_SESSION } from './injection-tokens';
 import { platformAuthInterceptor } from './auth-interceptor';
 import { BackgroundTaskService } from './background-task.service';
 
@@ -76,7 +76,7 @@ export function provideAppPlatform(config?: AppPlatformConfig): EnvironmentProvi
       useFactory: () => requireClient().tenant,
     },
     {
-      provide: 'TASK_POLLER',
+      provide: TASK_POLLER,
       useFactory: () => requireClient().tasks,
     },
     {

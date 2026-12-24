@@ -2,6 +2,7 @@ export { loadConfig, resetConfigCache, type AppConfig } from './config.js';
 export { ApiClient, ApiError, type ApiClientOptions } from './api-client.js';
 export { TaskPoller, type BackgroundTask, type TaskPollerOptions } from './task-poller.js';
 export { AuthClient, type AuthClientOptions, type AccountInfo } from './auth-client.js';
+export type { PlatformApi, PlatformAuth, AccountClaims } from './contracts.js';
 export {
   TenantSession,
   type TenantInfo,

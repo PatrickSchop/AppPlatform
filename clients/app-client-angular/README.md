@@ -57,8 +57,24 @@ const apiRoot = config.get('api.root');
 ### Injection Tokens
 
 - `APP_CONFIG` — the loaded AppConfig
-- `API_CLIENT` — the ApiClient instance
-- `AUTH_CLIENT` — the AuthClient instance (or null if auth not configured)
+- `API_CLIENT` — typed as the structural `PlatformApi` interface, so `inject(API_CLIENT)` returns the platform's API client with no cast
+- `AUTH_CLIENT` — typed as the structural `PlatformAuth | null` interface; `null` when auth is not configured
+- `TASK_POLLER` — the background-task poller used by `BackgroundTaskService` (apps don't usually inject this directly; use the service)
+- `TENANT_SESSION`, `TENANT_SWITCHED` — the current tenant and the switch signal
+
+> **Why `PlatformApi` / `PlatformAuth` and not the classes?** `ApiClient` and `AuthClient` have
+> private members and TypeScript compares such classes nominally. When an app links
+> `@patrickschop/app-client` from this monorepo with `file:`, two copies of the class can end up on
+> the type-checker's path; the cast `as unknown as ApiClient` worked around it but was a code smell.
+> `PlatformApi` / `PlatformAuth` are interfaces, so two copies stay compatible.
+
+### Linking the libraries with `file:`
+
+When an app in this repo depends on the libraries by `file:../../clients/...` path, add
+`"preserveSymlinks": true` to both `tsconfig.json` (under `compilerOptions`) and `angular.json`
+(under `architect.build.options`) so TypeScript resolves the libraries from the app's location,
+deduplicating them. The starter does this; see `starters/angular/tsconfig.json` and
+`starters/angular/angular.json`.
 
 ## Components
 

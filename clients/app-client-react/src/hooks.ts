@@ -1,5 +1,5 @@
 import { useSyncExternalStore, useCallback, useEffect, useState } from 'react';
-import type { AppConfig, ApiClient, AuthClient, BackgroundTask } from '@patrickschop/app-client';
+import type { AppConfig, PlatformApi, PlatformAuth, BackgroundTask } from '@patrickschop/app-client';
 import { usePlatformContext } from './context';
 
 export function usePlatform() {
@@ -11,12 +11,12 @@ export function useConfig(): AppConfig {
   return platform.config;
 }
 
-export function useApi(): ApiClient {
+export function useApi(): PlatformApi {
   const platform = usePlatformContext();
   return platform.api;
 }
 
-export function useAuth(): AuthClient | null {
+export function useAuth(): PlatformAuth | null {
   const platform = usePlatformContext();
   return platform.auth;
 }
