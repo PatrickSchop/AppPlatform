@@ -34,7 +34,7 @@ public sealed class DatabaseEndpoints : IDatabaseEndpoints
             if (!apiMigrationEnabled)
             {
                 _logger.LogWarning("Database migration API is disabled in configuration");
-                return new ObjectResult(new { error = "Database migration over the API is disabled." })
+                return new ObjectResult(PlatformErrors.Body(PlatformErrors.ApiMigrationDisabled, "Database migration over the API is disabled."))
                 {
                     StatusCode = 403
                 };
@@ -55,11 +55,8 @@ public sealed class DatabaseEndpoints : IDatabaseEndpoints
             }
             else
             {
-                return new ObjectResult(new
-                {
-                    success = false,
-                    message = result.Message
-                })
+                _logger.LogError("Database migration over the API failed: {Message}", result.Message);
+                return new ObjectResult(PlatformErrors.Body(PlatformErrors.MigrationFailed, "The migration failed; see the application log."))
                 {
                     StatusCode = 500
                 };
@@ -68,11 +65,7 @@ public sealed class DatabaseEndpoints : IDatabaseEndpoints
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error initializing database");
-            return new ObjectResult(new
-            {
-                success = false,
-                message = ex.Message
-            })
+            return new ObjectResult(PlatformErrors.Body(PlatformErrors.MigrationFailed, "The migration failed; see the application log."))
             {
                 StatusCode = 500
             };

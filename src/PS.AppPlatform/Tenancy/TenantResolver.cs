@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
 using PS.AppPlatform.Auth;
+using PS.AppPlatform.Endpoints;
 
 namespace PS.AppPlatform.Tenancy;
 
@@ -15,10 +16,10 @@ public abstract record TenantResolution
 
 public static class TenantErrors
 {
-    public const string NotRegistered = "not_registered";
-    public const string TenantForbidden = "tenant_forbidden";
-    public const string TenantRequired = "tenant_required";
-    public const string RegistryUnavailable = "registry_unavailable";
+    public const string NotRegistered = PlatformErrors.NotRegistered;
+    public const string TenantForbidden = PlatformErrors.TenantForbidden;
+    public const string TenantRequired = PlatformErrors.TenantRequired;
+    public const string RegistryUnavailable = PlatformErrors.RegistryUnavailable;
 }
 
 /// <summary>

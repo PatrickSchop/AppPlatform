@@ -7,6 +7,7 @@ using Microsoft.Azure.Functions.Worker.Middleware;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PS.AppPlatform.Endpoints;
 using PS.AppPlatform.Tenancy;
 using System.Reflection;
 using System.Text.Json;
@@ -67,7 +68,7 @@ public sealed class FunctionAuthorizationMiddleware : IFunctionsWorkerMiddleware
             {
                 httpContext.Response.StatusCode = stop.StatusCode;
                 httpContext.Response.ContentType = "application/json";
-                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(new { error = stop.Error }));
+                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(PlatformErrors.Body(stop.Error)));
                 logger?.LogInformation(
                     "Tenant resolution stopped {FunctionName} for user {Oid}: {Error}",
                     functionName, httpContext.User.GetIdentityKey()?.ObjectId ?? "unknown", stop.Error);
@@ -90,7 +91,7 @@ public sealed class FunctionAuthorizationMiddleware : IFunctionsWorkerMiddleware
                 httpContext.Response.StatusCode = 401;
                 httpContext.Response.Headers.WWWAuthenticate = "Bearer";
                 httpContext.Response.ContentType = "application/json";
-                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(new { error = "unauthorized" }));
+                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(PlatformErrors.Body(PlatformErrors.Unauthorized)));
                 logger?.LogInformation("Unauthorized access to {FunctionName}", functionName);
             }
             else
@@ -99,7 +100,7 @@ public sealed class FunctionAuthorizationMiddleware : IFunctionsWorkerMiddleware
                 var oid = httpContext.User?.FindFirst("oid")?.Value ?? "unknown";
                 httpContext.Response.StatusCode = 403;
                 httpContext.Response.ContentType = "application/json";
-                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(new { error = "forbidden" }));
+                await httpContext.Response.WriteAsync(JsonSerializer.Serialize(PlatformErrors.Body(PlatformErrors.Forbidden)));
                 logger?.LogInformation("Forbidden access to {FunctionName} by user {Oid}", functionName, oid);
             }
             return;

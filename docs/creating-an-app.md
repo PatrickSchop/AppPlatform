@@ -284,6 +284,34 @@ you only need a token on your machine, see
 the build installs with `npm install` until you commit one (run `npm install` in `WebApp` and
 commit the result, after which the build uses `npm ci`).
 
+## Returning errors
+
+Every endpoint returns errors in the same contract:
+
+```json
+{ "error": "<code>", "message": "<optional text>" }
+```
+
+- `error` is a stable snake_case code that clients branch on (e.g., `"unauthorized"`, `"task_not_found"`). The platform defines codes in `PlatformErrors`; your app can add its own.
+- `message` is optional fixed text written by you, never exception text or echoed request input.
+- Use `PlatformErrors.Body(code, message?)` to construct a response body.
+
+**Never put `ex.Message` or request input in a response; log it instead.** Exception text leaks server names, connection details or SQL. Echoing request input enables reflected content attacks.
+
+Example endpoint:
+
+```csharp
+[HttpGet("items/{id}")]
+public async Task<IActionResult> GetAsync(string id)
+{
+    if (!Guid.TryParse(id, out var itemId))
+        return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidItemId, "The item id is not a valid GUID."));
+    // ...
+}
+```
+
+On the client, use `describeApiError()` to turn a code into user-facing text. See [the client README](../clients/app-client/README.md#showing-errors).
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

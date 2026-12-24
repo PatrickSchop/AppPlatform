@@ -53,7 +53,7 @@ public sealed class HealthEndpoints : IHealthEndpoints
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking health");
-            return new ObjectResult(new { status = "error", message = ex.Message })
+            return new ObjectResult(new { status = "error" })
             {
                 StatusCode = 500
             };

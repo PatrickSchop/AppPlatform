@@ -126,6 +126,16 @@ All dependencies are pinned in `Directory.Packages.props` and reviewed before up
 
 ---
 
+## Error responses
+
+API errors must follow the contract `{ "error": "<code>", "message"?: "<text>" }`, where `error` is a stable snake_case code and `message` is optional fixed text.
+
+**Never return exception text** (`ex.Message`, exception stack traces, SQL errors). Exception text leaks infrastructure details like server names, connection strings and query structure. **Never echo request input** in responses; it enables reflected-content attacks.
+
+Log exception details server-side, then return a generic code and optional fixed message to the client. Clients read the `error` code, not the message, to decide how to respond.
+
+---
+
 ## Code Review Checklist for Security
 
 When reviewing code or PRs:

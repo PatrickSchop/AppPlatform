@@ -98,7 +98,7 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
         {
             if (!Guid.TryParse(id, out var taskId))
             {
-                return new BadRequestObjectResult(new { error = "Invalid task ID format" });
+                return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidTaskId, "The task id is not a valid GUID."));
             }
 
             await _executionManager.CheckAndStartTasksAsync(ct);
@@ -107,7 +107,7 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
             if (task == null)
             {
-                return new NotFoundObjectResult(new { error = "Task not found" });
+                return new NotFoundObjectResult(PlatformErrors.Body(PlatformErrors.TaskNotFound));
             }
 
             return new OkObjectResult(MapToResponse(task));
@@ -133,7 +133,7 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
             if (string.IsNullOrEmpty(body))
             {
-                return new BadRequestObjectResult(new { error = "Request body is required" });
+                return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.BodyRequired));
             }
 
             var createRequest = JsonSerializer.Deserialize<CreateTaskRequest>(body, new JsonSerializerOptions
@@ -143,19 +143,19 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
             if (createRequest == null)
             {
-                return new BadRequestObjectResult(new { error = "Invalid request format" });
+                return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
             }
 
             // Validate taskType
             if (string.IsNullOrWhiteSpace(createRequest.TaskType))
             {
-                return new BadRequestObjectResult(new { error = "taskType is required" });
+                return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.TaskTypeRequired, "taskType is required."));
             }
 
             // Check if task type is registered
             if (!_taskHandlerRegistry.IsRegistered(createRequest.TaskType))
             {
-                return new BadRequestObjectResult(new { error = $"Unknown taskType: {createRequest.TaskType}" });
+                return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.UnknownTaskType));
             }
 
             var taskId = await _taskService.CreateTaskAsync(
@@ -166,6 +166,10 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
                 ct);
 
             return new CreatedResult("", new { taskId });
+        }
+        catch (JsonException)
+        {
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
         }
         catch (Exception ex)
         {
