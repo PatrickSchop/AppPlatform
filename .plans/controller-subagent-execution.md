@@ -7,6 +7,8 @@ How to execute a large plan by splitting it into tasks and running each through 
 
 This document is the controller's operating manual. Read it fully before starting, and re-read §3 and §9 after any context compaction.
 
+**Enforced at project level** by [CLAUDE.md](../CLAUDE.md) ("Executing plans"), which every session loads, and by the project skill `/execute-plan <plan>` (`.claude/skills/execute-plan/SKILL.md`). Sub-agents load CLAUDE.md too; it tells them to skip the controller rules and follow their prompt.
+
 ---
 
 ## 1. Roles at a glance
