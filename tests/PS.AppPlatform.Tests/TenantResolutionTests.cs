@@ -28,6 +28,7 @@ public class TenantResolutionTests
     {
         ["tenancy:mode"] = "multi",
         ["tenancy:directory"] = "config",
+        ["DEV_ENVIRONMENT"] = "development",
         ["tenancy:devDirectory:tenants:0:id"] = TenantA.ToString(),
         ["tenancy:devDirectory:tenants:0:name"] = "A",
         ["tenancy:devDirectory:tenants:1:id"] = TenantB.ToString(),

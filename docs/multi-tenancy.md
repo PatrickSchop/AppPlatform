@@ -390,6 +390,12 @@ before the new code is published. The deploy also stops up front when `register`
 
 ## Operator runbook
 
+Tenancy settings are validated when the app starts. The `tenancy:directory` value must be one of
+`config`, `management`, or `local`; `config` reads memberships from configuration and is accepted
+only in Development (`DEV_ENVIRONMENT=development`). For `management`, `tenancy:management:url`
+must be an absolute URL using `https` outside Development, and `tenancy:management:audience` is
+required.
+
 Once, for the management app (`apps/Management`, deployed by `management-deploy.yaml`): the
 bootstrap administrator is created during deployment from the repository variables
 `BOOTSTRAP_ADMIN_OID`, `BOOTSTRAP_ADMIN_TID` and `BOOTSTRAP_ADMIN_NAME`. For a personal Microsoft

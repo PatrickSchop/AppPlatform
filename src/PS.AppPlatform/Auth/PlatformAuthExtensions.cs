@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Identity.Web;
+using PS.AppPlatform.Hosting;
 
 namespace PS.AppPlatform.Auth;
 
@@ -49,6 +50,13 @@ public static class PlatformAuthExtensions
                 $"authentication:azureEntraId:tenantId and authentication:azureEntraId:clientId must be different. " +
                 $"tenantId={entraId.TenantId}, clientId={entraId.ClientId}. " +
                 $"See docs/auth-setup.md");
+        }
+        if (!PlatformEnvironment.IsDevelopment(configuration)
+            && Guid.TryParse(entraId.ClientId, out var clientGuid) && clientGuid == Guid.Empty)
+        {
+            throw new InvalidOperationException(
+                "authentication:azureEntraId:clientId is the all-zero placeholder. Set the API registration's " +
+                "client id in the app settings (see docs/auth-setup.md), or set DEV_ENVIRONMENT=development for local runs.");
         }
 
         // Configure JWT bearer authentication

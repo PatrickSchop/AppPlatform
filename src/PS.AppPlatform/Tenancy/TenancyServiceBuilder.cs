@@ -45,7 +45,7 @@ public static class TenancyServiceBuilder
                 $"Configuration tenancy:mode is {options.Mode} but {manifest.GetType().Name} declares {manifest.Tenancy}.");
         }
 
-        services.Configure<TenancyOptions>(configuration.GetSection(TenancyOptions.SectionName));
+        services.AddValidatedOptions<TenancyOptions>(configuration, TenancyOptions.SectionName, ValidateTenancy);
         services.AddSingleton(manifest);
         services.AddScoped<TenantContext>();
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
@@ -59,12 +59,8 @@ public static class TenancyServiceBuilder
                 services.AddSingleton<ITenantDirectory, ConfigTenantDirectory>();
                 break;
             case "management":
-                services.Configure<ManagementDirectoryOptions>(configuration.GetSection(ManagementDirectoryOptions.SectionName));
-                // Validate Url and Audience at startup
-                var mgmtOpts = new ManagementDirectoryOptions();
-                configuration.GetSection(ManagementDirectoryOptions.SectionName).Bind(mgmtOpts);
-                if (string.IsNullOrWhiteSpace(mgmtOpts.Url) || string.IsNullOrWhiteSpace(mgmtOpts.Audience))
-                    throw new InvalidOperationException("tenancy:management:url and tenancy:management:audience are required when tenancy:directory is 'management'.");
+                services.AddValidatedOptions<ManagementDirectoryOptions>(
+                    configuration, ManagementDirectoryOptions.SectionName, ValidateManagementDirectory);
                 services.AddHttpClient("ps-registry");
                 services.AddSingleton<ManagementApiTenantDirectory>();
                 services.AddSingleton<ITenantDirectory>(sp =>
@@ -84,8 +80,6 @@ public static class TenancyServiceBuilder
                         "The app must call services.AddScoped<ITenantDirectory, LocalRegistryTenantDirectory>() " +
                         "(or another implementation) after AddPlatformTenancy.")));
                 break;
-            default:
-                throw new InvalidOperationException($"Unknown tenancy directory: {options.Directory}");
         }
 
         // Replace, not TryAdd: AddPlatformData registers TenancyMode.None as a default, and an app
@@ -93,6 +87,32 @@ public static class TenancyServiceBuilder
         services.Replace(ServiceDescriptor.Singleton(typeof(TenancyMode), manifest.Tenancy));
 
         return services;
+    }
+
+    private static readonly string[] KnownDirectories = ["config", "management", "local"];
+
+    private static IEnumerable<string> ValidateTenancy(TenancyOptions o, bool isDevelopment)
+    {
+        if (!KnownDirectories.Contains(o.Directory))
+            yield return $"directory must be one of {string.Join(", ", KnownDirectories)}, not '{o.Directory}'.";
+        if (o.Directory == "config" && !isDevelopment)
+            yield return "directory 'config' reads memberships from configuration and is for local development only.";
+        if (o.CacheDuration <= TimeSpan.Zero)
+            yield return "cacheDuration must be positive.";
+        if (string.IsNullOrWhiteSpace(o.TenantHeader))
+            yield return "tenantHeader is required.";
+    }
+
+    internal static IEnumerable<string> ValidateManagementDirectory(ManagementDirectoryOptions o, bool isDevelopment)
+    {
+        if (!Uri.TryCreate(o.Url, UriKind.Absolute, out var url))
+            yield return "url is required and must be an absolute URL.";
+        else if (url.Scheme != Uri.UriSchemeHttps && !isDevelopment)
+            yield return "url must use https outside Development.";
+        if (string.IsNullOrWhiteSpace(o.Audience))
+            yield return "audience is required.";
+        if (o.Timeout <= TimeSpan.Zero)
+            yield return "timeout must be positive.";
     }
 
     private static AppManifest? DiscoverManifest(PlatformAssemblies platformAssemblies)

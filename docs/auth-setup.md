@@ -213,6 +213,8 @@ tenantId and clientId are identical — the copy-paste trap from analysis §6
 
 Fix it immediately: `clientId` is the **API app's** client id (from Step 1.1), and `tenantId` is your actual tenant ID (not an app ID).
 
+The all-zero GUID (`00000000-0000-0000-0000-000000000000`) is the placeholder in `appsettings.json`; using it outside Development (`DEV_ENVIRONMENT=development`) is rejected at startup.
+
 ---
 
 ## App Service Easy Auth Must Be OFF

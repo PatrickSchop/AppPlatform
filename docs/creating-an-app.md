@@ -312,6 +312,25 @@ public async Task<IActionResult> GetAsync(string id)
 
 On the client, use `describeApiError()` to turn a code into user-facing text. See [the client README](../clients/app-client/README.md#showing-errors).
 
+## Validating your own settings
+
+Use `AddValidatedOptions<T>` to bind and validate a configuration section at startup. The validator
+receives the bound options and a flag indicating whether the app is running in Development
+(`DEV_ENVIRONMENT=development`), so you can relax rules locally without changing deployed behaviour.
+
+```csharp
+services.AddValidatedOptions<MyOptions>(configuration, "mySection", (o, dev) =>
+{
+    if (string.IsNullOrWhiteSpace(o.ApiKey))
+        yield return "apiKey is required.";
+    if (!dev && o.ApiKey == "local-placeholder")
+        yield return "apiKey must not be the placeholder value outside Development.";
+});
+```
+
+The check runs when the host starts (via `ValidateOnStart`). Outside a host, reading
+`IOptions<MyOptions>.Value` triggers it on first access.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

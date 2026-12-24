@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using PS.AppPlatform.Data;
 using PS.AppPlatform.Tenancy;
 
@@ -44,7 +45,8 @@ public static class PlatformCommandLine
 
         // Register built-in commands
         services.AddSingleton<IPlatformCommand, MigrateCommand>();
-        services.Configure<ManagementDirectoryOptions>(configuration.GetSection(ManagementDirectoryOptions.SectionName));
+        services.AddValidatedOptions<ManagementDirectoryOptions>(
+            configuration, ManagementDirectoryOptions.SectionName, TenancyServiceBuilder.ValidateManagementDirectory);
         services.AddSingleton<IPlatformCommand, RegisterCommand>();
 
         // Allow caller to register additional commands
@@ -79,6 +81,11 @@ public static class PlatformCommandLine
         catch (OperationCanceledException)
         {
             Console.Error.WriteLine("Command cancelled.");
+            return 1;
+        }
+        catch (OptionsValidationException ex)
+        {
+            Console.Error.WriteLine($"Invalid configuration: {string.Join(" ", ex.Failures)}");
             return 1;
         }
     }
