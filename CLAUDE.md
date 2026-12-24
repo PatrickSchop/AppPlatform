@@ -54,4 +54,5 @@ If it is unclear whether a request is plan execution, ask the user before starti
 - Step documents are written so a small model (haiku) can execute them: exact files, code,
   commands and expected output. Keep new step documents to that standard.
 - `.plans/**/runs/` holds sub-agent prompts, reports and raw JSON output. It is history: never
-  delete or rewrite it.
+  delete or rewrite it. It is git-ignored, so it exists only on the machine that ran the plan.
+  Anything worth keeping goes into the progress file, which is committed.

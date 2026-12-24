@@ -14,3 +14,6 @@ TestResults/
 .env
 func.log
 .azurite/
+
+# Sub-agent run logs (prompts, reports, raw JSON) from plan execution; local history only
+.plans/**/runs/
