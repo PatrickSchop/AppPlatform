@@ -11,3 +11,5 @@ export * from './lib/components/tenancy/tenant-picker.component';
 export * from './lib/components/tenancy/tenant-switcher.component';
 export * from './lib/components/tenancy/not-registered.component';
 export { whenPlatformClientReady } from './lib/provide-app-platform';
+export * from './lib/database-status.service';
+export * from './lib/components/startup/startup.component';

@@ -9,6 +9,14 @@ export {
   type TenantSessionOptions,
   type MyTenantsResponse,
 } from './tenant-session.js';
+export {
+  waitForDatabase,
+  DatabaseStatusStore,
+  type DatabaseStatus,
+  type HealthApi,
+  type HealthResponse,
+  type WaitForDatabaseOptions,
+} from './database-wait.js';
 
 import { loadConfig, type AppConfig } from './config.js';
 import { ApiClient } from './api-client.js';

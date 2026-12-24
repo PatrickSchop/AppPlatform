@@ -80,6 +80,62 @@ import {
 } from '@patrickschop/app-client';
 ```
 
+## Waiting for the database
+
+A serverless database pauses when idle and needs up to a minute to resume. Before route guards query the database, the app should wait for it to be ready. Use `waitForDatabase()` or `DatabaseStatusStore` to poll `/api/health` with backoff and time limits.
+
+### Health contract
+
+`GET /api/health` returns:
+
+```json
+{ "status": "ok", "version": "0.2.1.0", "environment": "production", "database": "ok" }
+```
+
+The `database` field is `"ok"`, `"unavailable"`, or `"skipped"`. `"skipped"` means the server does not check the database (the setting `health:checkDatabase` is off). The field is absent in older servers, which means there is nothing to wait for. While the Function App is cold-starting, the request may fail entirely with a network error or 5xx response.
+
+### waitForDatabase
+
+Poll until the database is ready:
+
+```typescript
+import { waitForDatabase, DatabaseStatusStore } from '@patrickschop/app-client';
+
+const result = await waitForDatabase(api);
+if (result === 'ready') {
+  // Safe to query the database
+} else {
+  // Timeout or aborted
+}
+```
+
+For UI frameworks, use `DatabaseStatusStore` to subscribe to status changes:
+
+```typescript
+const store = new DatabaseStatusStore(api, { timeoutMs: 180_000 });
+store.subscribe(() => {
+  console.log(store.getStatus()); // 'waiting' | 'ready' | 'failed'
+});
+await store.start();
+```
+
+### Options
+
+Both functions accept `WaitForDatabaseOptions`:
+
+- `timeoutMs` — Give up after this long, not counting time the tab was hidden. Default: `180_000` (3 minutes).
+- `delaysMs` — Delays between retry attempts; the last one repeats. Default: `[1000, 2000, 5000]`.
+- `signal` — Stops waiting; the result is then `'failed'`.
+- `onAttempt` — Called after every attempt with the response or `null` if the request failed.
+
+### Tab visibility
+
+Polling pauses while the tab is hidden (`document.hidden`). Time spent hidden does not count against the timeout, so a cold database can resume in the background without pressure.
+
+### Note on createPlatformClient()
+
+`createPlatformClient()` does not wait for the database. Waiting is your app's decision — most apps wait in the root component before showing content (see framework guides below).
+
 ## Runtime dependencies
 
 **Zero.** All dependencies are dev-only (`typescript`, `vitest`, `@azure/msal-browser` for testing).

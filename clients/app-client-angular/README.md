@@ -80,3 +80,41 @@ Style the following CSS classes:
 - `.ps-task-progress-bar` — progress bar container
 - `.ps-task-progress-fill` — filled progress bar
 - `.ps-task-percentage` — percentage text
+
+## Waiting for the database
+
+Before the first navigation, route guards query the database. Wait for it to be ready using `DatabaseStatusService`:
+
+```typescript
+// app.config.ts
+provideRouter(routes, withDisabledInitialNavigation()),
+```
+
+```typescript
+// app.ts
+export class AppComponent {
+  protected readonly db = inject(DatabaseStatusService);
+  constructor() { void this.db.start(); }
+}
+```
+
+```html
+<!-- app.component.html -->
+@if (db.status() === 'ready') {
+  ...the shell with <router-outlet />...
+} @else {
+  <ps-startup message="My app is starting up." />
+}
+```
+
+**Why disable initial navigation?** The router's guards query the database, so the first navigation must wait until `DatabaseStatusService` completes. After calling `start()`, the service automatically triggers `initialNavigation()` once the database is ready.
+
+**Why use `@if` instead of a wrapping component?** Projected content is created even when hidden by `*ngIf`, which would cause the app's route guards to run while still waiting. Using a signal-based `@if` keeps the shell completely unmounted until ready.
+
+Optionally override the time limit and retry delays with `DATABASE_WAIT_OPTIONS`:
+
+```typescript
+providers: [
+  { provide: DATABASE_WAIT_OPTIONS, useValue: { timeoutMs: 60_000, delaysMs: [500, 1000, 2000] } }
+]
+```

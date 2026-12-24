@@ -132,6 +132,53 @@ Style with CSS classes:
 - `.ps-task-progress-fill` — filled progress bar
 - `.ps-task-percentage` — percentage text
 
+### StartupGate
+
+Before route guards query the database, wrap your routes with `<StartupGate>` to pause until the database is ready:
+
+```tsx
+function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="*"
+          element={
+            <StartupGate message="My app is starting up.">
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+              </Routes>
+            </StartupGate>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+```
+
+Props:
+- `children` — Rendered when the database is ready.
+- `message` — Shown while waiting. Default: `"The application is starting up."`.
+- `failedMessage` — Shown if the timeout passes. Default: `"The application did not start in time. Please try again."`.
+- `options` — Customize timeout and retry delays (see `WaitForDatabaseOptions`).
+
+Alternatively, use the `useDatabaseStatus()` hook directly:
+
+```tsx
+function MyComponent() {
+  const { status, retry } = useDatabaseStatus();
+
+  if (status === 'ready') {
+    return <div>App ready</div>;
+  } else if (status === 'failed') {
+    return <button onClick={retry}>Retry</button>;
+  }
+  return <div>Loading...</div>;
+}
+```
+
 ## Key Details
 
 - **StrictMode safe**: The provider guards against double-initialization in React 18+ strict mode

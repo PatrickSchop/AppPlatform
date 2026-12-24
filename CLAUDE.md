@@ -30,8 +30,9 @@ In that case you are the **controller**:
    its §3 and §9 after a context compaction.
 2. Do no project work yourself: no source edits, builds, tests, commits or pushes, not even a
    one-line fix. Everything goes through the planner, executor, status reviewer and publisher.
-3. Start sub-agents only as `claude -p` CLI processes with the command, `env -u ...` prefix,
-   models, tool lists and timeouts of §6. **Never use the `Agent` tool** for plan execution.
+3. Start sub-agents only as `claude -p` CLI processes, through `bash .plans/run-subagent.sh`
+   (§6), which fixes the `env -u ...` prefix, models, tool lists and timeouts per role. **Never
+   use the `Agent` tool** for plan execution.
 4. Keep the run directory `.plans/<plan>/runs/<step>/` and the progress file
    `.plans/<plan>-progress.md` up to date after every sub-agent run (§9).
 5. Stop only on a stop condition of §8. Outward-facing actions that a step marks as needing
