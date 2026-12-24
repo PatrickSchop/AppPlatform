@@ -110,3 +110,38 @@
   overflow-y: auto;
   padding: 2rem;
 }
+
+.startup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  gap: 1rem;
+  background-color: var(--color-bg);
+}
+
+.startup-spinner {
+  width: 3rem;
+  height: 3rem;
+  border: 0.3rem solid var(--color-border);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: startup-spin 0.9s linear infinite;
+}
+
+// Hidden for the first 2 seconds: a warm database answers well before that, so no flash.
+.startup-message {
+  margin: 0;
+  color: var(--color-text-muted);
+  opacity: 0;
+  animation: startup-fade-in 0.5s ease-in-out 2s forwards;
+}
+
+@keyframes startup-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes startup-fade-in {
+  to { opacity: 1; }
+}

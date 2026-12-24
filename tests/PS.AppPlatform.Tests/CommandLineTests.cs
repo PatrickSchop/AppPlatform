@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using PS.AppPlatform.Data;
 using PS.AppPlatform.Hosting;
 using Xunit;
@@ -96,6 +97,34 @@ public class CommandLineTests
 
         Assert.True(fakeCommandRun);
         Assert.Equal(0, exitCode);
+    }
+
+    [Fact]
+    public async Task Migrate_ReturnsDatabaseUnavailableCode_WhenTheFirstConnectionFails()
+    {
+        var migrator = Substitute.For<IDatabaseMigrator>();
+        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(false);
+        using var provider = new ServiceCollection().AddSingleton(migrator).BuildServiceProvider();
+
+        var exitCode = await new MigrateCommand().RunAsync(new PlatformCommandArgs(new[] { "--migrate" }), provider, CancellationToken.None);
+
+        Assert.Equal(MigrateCommand.DatabaseUnavailableExitCode, exitCode);
+        await migrator.DidNotReceive().InitializeDatabaseAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Migrate_ReturnsAnotherCode_WhenTheMigrationFailsAfterConnecting()
+    {
+        var migrator = Substitute.For<IDatabaseMigrator>();
+        migrator.CanConnectAsync(Arg.Any<CancellationToken>()).Returns(true);
+        migrator.InitializeDatabaseAsync(Arg.Any<CancellationToken>())
+            .Returns(new MigrationResult { Success = false, CanConnect = true, Message = "script 003 failed" });
+        using var provider = new ServiceCollection().AddSingleton(migrator).BuildServiceProvider();
+
+        var exitCode = await new MigrateCommand().RunAsync(new PlatformCommandArgs(new[] { "--migrate" }), provider, CancellationToken.None);
+
+        Assert.Equal(MigrateCommand.MigrationFailedExitCode, exitCode);
+        Assert.NotEqual(MigrateCommand.DatabaseUnavailableExitCode, exitCode);
     }
 
     [Fact]

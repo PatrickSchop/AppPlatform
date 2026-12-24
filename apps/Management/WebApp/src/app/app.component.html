@@ -1,5 +1,11 @@
 <app-toast></app-toast>
 
+@if (!databaseAvailable()) {
+  <div class="startup" role="status">
+    <div class="startup-spinner"></div>
+    <p class="startup-message">The Management service is starting up.</p>
+  </div>
+} @else {
 <div class="app-container">
   <!-- Top bar -->
   <header class="top-bar">
@@ -29,3 +35,4 @@
     </main>
   </div>
 </div>
+}

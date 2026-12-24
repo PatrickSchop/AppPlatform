@@ -149,7 +149,12 @@ jobs:
             --start-ip-address ${{ steps.runner-ip.outputs.ip }} \
             --end-ip-address ${{ steps.runner-ip.outputs.ip }}
 
-      - name: Run migrations
+      # A serverless database (the free offer) is paused when idle and needs up to a minute to
+      # resume; the first connection attempt starts the resume and fails. --migrate tries that
+      # connection first and exits with 3 when it fails, before touching anything. Only exit
+      # code 3 is retried: any other failure is a real migration error and fails the deploy at once.
+      # (sqlcmd is not on ubuntu-latest, so the app's own command does the connecting.)
+      - name: Run migrations (waits for a paused database to resume)
         if: ${{ inputs.run_migrations }}
         env:
           # The runner has no app settings. Point the migration at the app's database and
@@ -159,7 +164,20 @@ jobs:
           azureIdentity__type: azureCli
         run: |
           cd app-output
-          dotnet "${{ inputs.assembly_name }}.dll" --migrate
+          attempts=8
+          for attempt in $(seq 1 "$attempts"); do
+            code=0
+            dotnet "${{ inputs.assembly_name }}.dll" --migrate || code=$?
+            if [ "$code" -ne 3 ]; then
+              exit "$code"
+            fi
+            if [ "$attempt" -lt "$attempts" ]; then
+              echo "Database unavailable (attempt $attempt of $attempts); it may be resuming. Retrying in 20 seconds."
+              sleep 20
+            fi
+          done
+          echo "Database still unavailable after $attempts attempts." >&2
+          exit 3
 
       - name: Post-migration command
         if: ${{ inputs.run_migrations && inputs.post_migrate_args != '' }}

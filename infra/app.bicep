@@ -16,6 +16,9 @@ param location string = resourceGroup().location
 @description('SQL database SKU. Basic is the cheap default; GP_S_Gen5_1 auto-pauses.')
 param sqlSkuName string = 'Basic'
 
+@description('Put the database on the Azure SQL free offer (serverless, auto-pauses; first connection after a pause takes up to a minute). Overrides sqlSkuName. Only effective when the database is created, not on an existing paid one.')
+param sqlFreeOffer bool = false
+
 @description('Custom domain, e.g. recipes.PS.nl. Empty skips domain binding.')
 param customDomain string = ''
 
@@ -58,6 +61,7 @@ module database 'modules/database.bicep' = {
     appName: appName
     location: location
     sqlSkuName: sqlSkuName
+    useFreeOffer: sqlFreeOffer
   }
 }
 
@@ -146,6 +150,12 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         }
         {
           name: 'database__useManagedIdentity'
+          value: 'true'
+        }
+        {
+          // /api/health then reports whether the database answers, so a front-end can wait
+          // out the resume of a paused (serverless) database.
+          name: 'health__checkDatabase'
           value: 'true'
         }
         {
