@@ -23,14 +23,14 @@
   </ItemGroup>
 
   <ItemGroup Label="Azure">
-    <PackageVersion Include="Azure.Identity" Version="1.17.1" />
+    <PackageVersion Include="Azure.Identity" Version="1.17.2" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.27.0" />
     <PackageVersion Include="Azure.AI.OpenAI" Version="2.1.0" />
   </ItemGroup>
 
   <ItemGroup Label="Auth">
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.1" />
-    <PackageVersion Include="Microsoft.Identity.Web" Version="4.2.0" />
+    <PackageVersion Include="Microsoft.Identity.Web" Version="4.19.0" />
     <!-- Transitive dependency of the auth packages. 10.0.0 has known vulnerabilities (NU1902/NU1903),
          and warnings are errors in this template. Pinned through central transitive pinning. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
