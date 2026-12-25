@@ -39,10 +39,9 @@ dotnet build AppPlatform.slnx -c Release
 wait; grep -hE "Passed!|Failed|exit=" /tmp/mgmt.log /tmp/plat.log
 
 # WebApp: tests and production build at the same time
-cd apps/Management/WebApp
-(npm test > /tmp/web-test.log 2>&1; echo "test exit=$?" >> /tmp/web-test.log) &
-(npm run build > /tmp/web-build.log 2>&1; echo "build exit=$?" >> /tmp/web-build.log) &
-wait; grep -hE "Tests |Test Files|exit=|ERROR|WARNING" /tmp/web-test.log /tmp/web-build.log; cd -
+(cd apps/Management/WebApp && npm test > /tmp/web-test.log 2>&1; echo "test exit=$?" >> /tmp/web-test.log) &
+(cd apps/Management/WebApp && npm run build > /tmp/web-build.log 2>&1; echo "build exit=$?" >> /tmp/web-build.log) &
+wait; grep -hE "Tests |Test Files|exit=|ERROR|WARNING" /tmp/web-test.log /tmp/web-build.log
 
 # one .NET test class / one spec
 dotnet test tests/Management.Tests -c Release --filter FullyQualifiedName~RegistryOptionsTests

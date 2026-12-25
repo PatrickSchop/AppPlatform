@@ -437,6 +437,26 @@ bootstrap administrator is created during deployment from the repository variabl
 `BOOTSTRAP_ADMIN_OID`, `BOOTSTRAP_ADMIN_TID` and `BOOTSTRAP_ADMIN_NAME`. For a personal Microsoft
 account use the `oid` and `tid` the app shows on its "No access" page, not the ones `az` reports.
 
+The management app needs these app settings, and does not start without them outside Development. The
+start error names the setting that is missing or wrong.
+
+| App setting | Value |
+|---|---|
+| `registry__trustedTenantId` | id of the Entra tenant whose principals may register apps and look up memberships |
+| `registry__trustedDeployers__0`, `__1`, ... | object id of each principal that deploys apps; at least one |
+| `registry__publicBaseUrl` | public `https` address of the management app; invitation links start with it |
+| `registry__invitationLifetimeMinutes` | optional; how long an invitation link works, 60 to 43200, default 10080 (7 days) |
+
+`--migrate` and `--bootstrap-admin` do not check them: they run on the deploy runner, which does not have
+the app settings.
+
+The management database runs on the free serverless offer. It pauses when idle, so the first request
+after a pause can take up to a minute. If the monthly free allowance runs out it stays paused until the
+next month, and apps can then no longer look up memberships once their cached answers expire. Whoever
+redeploys `infra/app.bicep` for it by hand passes `sqlFreeOffer=true`; the default is the `Basic` SKU.
+Set the `registry` app settings above again afterwards: the template replaces the app settings and does not
+contain them, and the app does not start without them.
+
 For each app that uses the registry:
 
 1. **Provision** it with `infra/app.bicep`, passing `managementUrl` and `managementAudience`

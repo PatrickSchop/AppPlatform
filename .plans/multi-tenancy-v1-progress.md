@@ -214,6 +214,11 @@ front-end is built from scratch for the gate (the template's Angular starter doe
 login flow this plan delivers. Whatever they would have supplied is built from scratch. The final code review (`runs/FINAL/`) listed in the MT-09 and MT-10 entries is still
 pending.
 
+**Update (2026-12):** that final review was replaced by two reviews: step P11 of
+[platform-update-v1.md](platform-update-v1.md) for the platform (done, record in
+`platform-update-v1/P11-review.md`) and step M7 of [management-update-v1.md](management-update-v1.md) for
+the management app. MT-16 (Gate F) stays obsolete.
+
 ## Controller run log
 
 - 2026-09-30 MT-08: first planner launch failed (nested-session guard); fixed by `env -u` prefix in the updated execution doc. Planner 1 returned SPLIT into MT-08a (scaffolding: projects, entities, RegistryDbContext, migration script, IPostMigrationStep), MT-08b (services, LocalRegistryTenantDirectory, self-registration, --bootstrap-admin), MT-08c (tests); executor model sonnet. Planner's Write(.plans/**) was denied, so its report was taken from the JSON `result` (summary only). Run dir `.plans/multi-tenancy-v1/runs/MT-08/`. Start commit 10cb25e. State: MT-08a executing (attempt 1, sonnet). Counters: executor sonnet 0/2, review rounds 0/2, publish 0/3.

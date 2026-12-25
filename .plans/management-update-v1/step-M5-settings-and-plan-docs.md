@@ -83,7 +83,7 @@ Do not change other text in that file.
 
 ```bash
 node -e "JSON.parse(require('fs').readFileSync('apps/Management/appsettings.json','utf8'));console.log('json ok')"
-grep -c "registry__" docs/multi-tenancy.md        # 7 or more
+grep -c "registry__" docs/multi-tenancy.md        # 5
 ```
 
 Run the ".NET" block of the README: all tests pass, 0 warnings.

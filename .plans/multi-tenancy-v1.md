@@ -142,6 +142,9 @@ The step reuses the deploy workflow's existing `assembly_name` input, the same o
   - Team detail (members and role assignments)
   - Users (register, invite link, disable, memberships across apps)
   - Invitation accept page
+  - *Update (2026-12):* the UI was built from scratch because the platform had no design system then. Since
+    [management-update-v1.md](management-update-v1.md) it uses the platform's stylesheet and shared
+    components.
 - **Deployed** through `app.bicep` like any other app, with its own database.
 
 ## Phases and steps
