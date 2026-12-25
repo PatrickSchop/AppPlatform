@@ -1,11 +1,11 @@
 {
   "name": "@patrickschop/app-client-angular",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "peerDependencies": {
     "@angular/common": ">=19.0.0",
     "@angular/core": ">=19.0.0",
-    "@patrickschop/app-client": "^0.2.1",
+    "@patrickschop/app-client": "^0.3.0",
     "@angular/router": ">=19.0.0"
   },
   "devDependencies": {
