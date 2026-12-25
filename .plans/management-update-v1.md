@@ -58,15 +58,20 @@ satisfy this (Gate E). Confirm with `az functionapp config appsettings list` bef
 Management is the app most worth protecting: if it is down, no app can register, and memberships
 lookups fail once the 5-minute cache expires. `docs/multi-tenancy.md` describes that dependency.
 
-**Decision.** Management stays on, or moves to, a **provisioned** SKU (`Basic`), not the free
-serverless offer. Its database then never pauses, the startup gate (step M2) passes at once, and the
-S1 keep-awake and free-limit risk does not apply. The startup gate stays in the WebApp anyway, since
-it costs nothing and protects against Function App cold starts.
+**Decision.** Management stays on the **free serverless offer**, which `psmanagement` is on today
+(`GP_S_Gen5_1`, free limit on, auto-pause after 60 minutes). The operator moves it to a provisioned
+SKU when usage requires it. That move is not part of this plan: no step changes the database, the
+infrastructure or the app settings for it, and no operator action is needed.
 
-Record the current SKU of `psmanagement` in the progress file (`az sql db show`). If it was created
-on the free offer while testing commit 90f7a48, switching it to `Basic` is an operator action: a
-`az sql db update --edition Basic` plus a redeploy, since the free offer cannot be toggled back
-later. **The operator confirms before this is done.**
+Accepted consequences while it is on the free offer:
+
+- The database pauses when idle, and the first request after a pause can take up to a minute. The
+  startup gate (step M2) covers this in the WebApp.
+- If the monthly free allowance runs out, the database stays paused until the next month (the S1
+  risk), and with it Management.
+
+`infra/app.bicep` is deployed by hand, not by `management-deploy.yaml`. Whoever redeploys it for
+Management passes `sqlFreeOffer=true`, because the default is the `Basic` SKU.
 
 ### M-S3. Error bodies follow the contract (applies S4)
 
@@ -224,10 +229,7 @@ panels in dark mode and no text below 4.5:1 contrast. Take screenshots for the p
 - `management-deploy.yaml` needs no change for the migration retry (it uses `app-deploy.yaml`).
   Check the first deploy after P2: a transient probe failure gives exit 3 and a retry, any other
   failure gives exit 1 at once.
-- Database SKU per M-S2. Record the current SKU. If a change is needed, the operator runs it, then
-  the workflow is redeployed. The Management app does not pass `sqlFreeOffer`, so bicep's default
-  (provisioned) applies, and after P10 `health__checkDatabase` is not set: health reports
-  `skipped`, and the gate passes at once.
+- No database or infrastructure change (M-S2).
 - `apps/Management/appsettings.json`: add `"publicBaseUrl": ""` and the other `registry` keys with
   comments in `docs/multi-tenancy.md` (operator runbook), so the required settings are visible.
   Check that the deployed app settings include `registry__publicBaseUrl`.
@@ -251,10 +253,10 @@ After M7, push to `main`, let `management-deploy.yaml` run, then check:
 
 | # | Check | Expected |
 |---|---|---|
-| 1 | Workflow | Migrate: "up to date"; register and bootstrap idempotent; no retries on a provisioned DB |
-| 2 | `/api/health` anonymous | 200, `database: "skipped"` (M-S2); a 500 body has no message |
+| 1 | Workflow | Migrate: "up to date"; register and bootstrap idempotent; a retry while the database resumes is fine |
+| 2 | `/api/health` anonymous | 200, `database` is `ok` or `skipped` (`unavailable` only while the database resumes); a 500 body has no message |
 | 3 | Admin API without a token | 401 `{ "error": "unauthorized" }` |
-| 4 | Sign in as admin | Startup gate passes at once; applications list; light **and** dark theme correct on every page |
+| 4 | Sign in as admin | Startup gate passes (after a pause, within about a minute); applications list; light **and** dark theme correct on every page |
 | 5 | Error toast | Trigger `last_admin`: the toast shows the mapped text |
 | 6 | Non-admin identity | No-access page shows `oid`/`tid` from claims |
 | 7 | Invite link | Absolute `https://psmanagement-api.azurewebsites.net/invite/...` |
