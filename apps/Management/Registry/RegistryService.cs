@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using PS.AppPlatform.Auth;
 using PS.AppPlatform.Tenancy;
+using PS.Management.Api;
 
 namespace PS.Management.Registry;
 
@@ -333,7 +334,7 @@ public sealed class RegistryService(RegistryDbContext db)
 
             if (isDisabled.HasValue && app.Key == "management" && isDisabled.Value)
             {
-                throw new RegistryConflictException("cannot_disable_management");
+                throw new RegistryConflictException(ManagementErrors.CannotDisableManagement);
             }
 
             if (displayName != null)
@@ -359,13 +360,13 @@ public sealed class RegistryService(RegistryDbContext db)
                 ?? throw new RegistryNotFoundException();
 
             if (!role.IsDeprecated)
-                throw new RegistryConflictException("role_not_deprecated");
+                throw new RegistryConflictException(ManagementErrors.RoleNotDeprecated);
 
             var hasAssignments = await db.RoleAssignments
                 .AnyAsync(ra => ra.RoleId == roleId, ct);
 
             if (hasAssignments)
-                throw new RegistryConflictException("role_in_use");
+                throw new RegistryConflictException(ManagementErrors.RoleInUse);
 
             db.Roles.Remove(role);
             await db.SaveChangesAsync(ct);
@@ -390,7 +391,7 @@ public sealed class RegistryService(RegistryDbContext db)
                 var existingTenant = await db.Tenants
                     .FirstOrDefaultAsync(t => t.ApplicationId == appId, ct);
                 if (existingTenant != null)
-                    throw new RegistryConflictException("single_tenant_app");
+                    throw new RegistryConflictException(ManagementErrors.SingleTenantApp);
             }
 
             var tenant = new Tenant
@@ -451,7 +452,7 @@ public sealed class RegistryService(RegistryDbContext db)
                 .CountAsync(t => t.ApplicationId == tenant.ApplicationId && !t.IsDisabled, ct);
 
             if (appTenantCount <= 1)
-                throw new RegistryConflictException("last_tenant");
+                throw new RegistryConflictException(ManagementErrors.LastTenant);
 
             db.Tenants.Remove(tenant);
             await db.SaveChangesAsync(ct);
@@ -495,7 +496,7 @@ public sealed class RegistryService(RegistryDbContext db)
                 ?? throw new RegistryNotFoundException();
 
             if (team.IsDefault)
-                throw new RegistryConflictException("default_team");
+                throw new RegistryConflictException(ManagementErrors.DefaultTeam);
 
             if (name != null)
                 team.Name = name;
@@ -517,7 +518,7 @@ public sealed class RegistryService(RegistryDbContext db)
                 ?? throw new RegistryNotFoundException();
 
             if (team.IsDefault)
-                throw new RegistryConflictException("default_team");
+                throw new RegistryConflictException(ManagementErrors.DefaultTeam);
 
             db.Teams.Remove(team);
             await db.SaveChangesAsync(ct);
@@ -570,11 +571,11 @@ public sealed class RegistryService(RegistryDbContext db)
         if (teamId.HasValue)
         {
             team = await db.Teams.FirstOrDefaultAsync(t => t.Id == teamId.Value, ct)
-                ?? throw new RegistryValidationException("teamId", "team_not_found");
+                ?? throw new RegistryValidationException("teamId", ManagementErrors.TeamNotFound);
             var inApplication = await db.Tenants.AnyAsync(
                 t => t.Id == team.TenantId && t.ApplicationId == applicationId && !t.IsDisabled, ct);
             if (!inApplication)
-                throw new RegistryValidationException("teamId", "team_not_in_application");
+                throw new RegistryValidationException("teamId", ManagementErrors.TeamNotInApplication);
         }
         else
         {
@@ -583,7 +584,7 @@ public sealed class RegistryService(RegistryDbContext db)
                 .Select(t => t.Id)
                 .ToListAsync(ct);
             if (tenantIds.Count != 1)
-                throw new RegistryValidationException("teamId", "team_required");
+                throw new RegistryValidationException("teamId", ManagementErrors.TeamRequired);
             team = await db.Teams.FirstOrDefaultAsync(t => t.TenantId == tenantIds[0] && t.IsDefault, ct)
                 ?? throw new RegistryNotFoundException();
         }
@@ -591,7 +592,7 @@ public sealed class RegistryService(RegistryDbContext db)
         var distinctRoleIds = roleIds.Distinct().ToList();
         var roles = await db.Roles.Where(r => distinctRoleIds.Contains(r.Id)).ToListAsync(ct);
         if (roles.Count != distinctRoleIds.Count || roles.Any(r => r.ApplicationId != applicationId || r.IsDeprecated))
-            throw new RegistryValidationException("roleIds", "invalid_roles");
+            throw new RegistryValidationException("roleIds", ManagementErrors.InvalidRoles);
 
         var user = await CreateUserAsync(displayName, email, ct);
         await AddMemberAsync(team.Id, user.Id, distinctRoleIds, ct);
@@ -649,13 +650,13 @@ public sealed class RegistryService(RegistryDbContext db)
                 .ToListAsync(ct);
 
             if (roles.Any(r => r.IsDeprecated))
-                throw new RegistryValidationException("roleIds", "deprecated_role");
+                throw new RegistryValidationException("roleIds", ManagementErrors.DeprecatedRole);
 
             var app = await db.Applications.FirstOrDefaultAsync(a => a.Id == tenant.ApplicationId, ct)
                 ?? throw new RegistryNotFoundException();
 
             if (roles.Any(r => r.ApplicationId != app.Id))
-                throw new RegistryValidationException("roleIds", "cross_app_role");
+                throw new RegistryValidationException("roleIds", ManagementErrors.CrossAppRole);
 
             var member = new TeamMember
             {
@@ -703,10 +704,10 @@ public sealed class RegistryService(RegistryDbContext db)
                 .ToListAsync(ct);
 
             if (roles.Any(r => r.IsDeprecated))
-                throw new RegistryValidationException("roleIds", "deprecated_role");
+                throw new RegistryValidationException("roleIds", ManagementErrors.DeprecatedRole);
 
             if (roles.Any(r => r.ApplicationId != app.Id))
-                throw new RegistryValidationException("roleIds", "cross_app_role");
+                throw new RegistryValidationException("roleIds", ManagementErrors.CrossAppRole);
 
             var hasAdminBefore = await db.RoleAssignments
                 .Join(db.Roles, ra => ra.RoleId, r => r.Id, (ra, r) => new { ra, r })
@@ -788,7 +789,7 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (user.BoundUtc.HasValue)
         {
-            throw new RegistryConflictException("already_bound");
+            throw new RegistryConflictException(ManagementErrors.AlreadyBound);
         }
 
         // Revoke any existing open invitations
@@ -855,12 +856,12 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (DateTime.UtcNow > invitation.ExpiresUtc)
         {
-            throw new RegistryConflictException("invitation_expired");
+            throw new RegistryConflictException(ManagementErrors.InvitationExpired);
         }
 
         if (invitation.AcceptedUtc.HasValue)
         {
-            throw new RegistryConflictException("invitation_used");
+            throw new RegistryConflictException(ManagementErrors.InvitationUsed);
         }
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == invitation.UserId, ct)
@@ -902,12 +903,12 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (DateTime.UtcNow > invitation.ExpiresUtc)
         {
-            throw new RegistryConflictException("invitation_expired");
+            throw new RegistryConflictException(ManagementErrors.InvitationExpired);
         }
 
         if (invitation.AcceptedUtc.HasValue)
         {
-            throw new RegistryConflictException("invitation_used");
+            throw new RegistryConflictException(ManagementErrors.InvitationUsed);
         }
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == invitation.UserId, ct)
@@ -915,7 +916,7 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (user.BoundUtc.HasValue)
         {
-            throw new RegistryConflictException("already_bound");
+            throw new RegistryConflictException(ManagementErrors.AlreadyBound);
         }
 
         // Check if identity is already registered to another user
@@ -924,7 +925,7 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (existingUser != null && existingUser.Id != user.Id)
         {
-            throw new RegistryConflictException("identity_already_registered");
+            throw new RegistryConflictException(ManagementErrors.IdentityAlreadyRegistered);
         }
 
         try
@@ -938,7 +939,7 @@ public sealed class RegistryService(RegistryDbContext db)
         }
         catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_Users_ObjectId_IssuerTenantId") == true)
         {
-            throw new RegistryConflictException("identity_already_registered");
+            throw new RegistryConflictException(ManagementErrors.IdentityAlreadyRegistered);
         }
     }
 
@@ -992,7 +993,7 @@ public sealed class RegistryService(RegistryDbContext db)
 
         if (otherEnabledAdmins == 0)
         {
-            throw new RegistryConflictException("last_admin");
+            throw new RegistryConflictException(ManagementErrors.LastAdmin);
         }
     }
 }

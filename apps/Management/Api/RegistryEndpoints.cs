@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PS.AppPlatform.Auth;
+using PS.AppPlatform.Endpoints;
 using PS.AppPlatform.Tenancy;
 using PS.Management.Registry;
 
@@ -28,7 +29,7 @@ public sealed class RegistryEndpoints(
         var authError = RegistryCallers.CheckRegister(req.HttpContext.User, options.Value, logger);
         if (authError != null)
         {
-            return new ObjectResult(new { error = authError }) { StatusCode = 403 };
+            return new ObjectResult(PlatformErrors.Body(authError)) { StatusCode = 403 };
         }
 
         // Deserialize body
@@ -40,15 +41,15 @@ public sealed class RegistryEndpoints(
         }
         catch
         {
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
         }
 
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         // Validate key matches route
         if (body.Key != key)
-            return new BadRequestObjectResult(new { error = "key_mismatch" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.KeyMismatch));
 
         // Validate with AppManifestValidator
         try
@@ -57,7 +58,9 @@ public sealed class RegistryEndpoints(
         }
         catch (InvalidOperationException ex)
         {
-            return new BadRequestObjectResult(new { error = ex.Message });
+            // ex.Message is the fixed text of AppManifestValidator that tells a deployer which role name is wrong;
+            // only a trusted deployer reaches this line. Put the reason in `message`.
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidManifest, ex.Message));
         }
 
         // Call service
@@ -81,28 +84,28 @@ public sealed class RegistryEndpoints(
         // Look up application by key
         var app = await registryService.GetApplicationByKeyAsync(key, ct);
         if (app == null)
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
 
         // Check authorization
         var authError = RegistryCallers.CheckMembershipLookup(
             req.HttpContext.User, app.ServicePrincipalId, options.Value, logger);
         if (authError != null)
         {
-            return new ObjectResult(new { error = authError }) { StatusCode = 403 };
+            return new ObjectResult(PlatformErrors.Body(authError)) { StatusCode = 403 };
         }
 
         // Read tid from query string
         if (!req.Query.TryGetValue("tid", out var tidValues) || tidValues.Count == 0)
-            return new BadRequestObjectResult(new { error = "tid_required" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.TidRequired));
 
         var tid = tidValues[0];
         if (string.IsNullOrEmpty(tid))
-            return new BadRequestObjectResult(new { error = "tid_required" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.TidRequired));
 
         // Get memberships
         var memberships = await membershipQuery.GetAsync(key, new IdentityKey(oid, tid), ct);
         if (memberships == null)
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
 
         // Set cache control
         req.HttpContext.Response.Headers["Cache-Control"] = "no-store";

@@ -3,15 +3,15 @@
 Plan: [management-update-v1.md](management-update-v1.md). Steps:
 [management-update-v1/](management-update-v1/README.md).
 
-**Updated:** 2026-12-25. **Tasks done:** 0 of 9. **Next action:** M1a publisher `runs/M1a/04-publish`, then plan M1b.
+**Updated:** 2026-12-25. **Tasks done:** 1 of 9. **Next action:** M1b publisher `runs/M1b/04-publish`, then plan M2 (`runs/M2/01-plan`).
 
 Every push that touches `apps/Management/**` deploys to production. The operator asked for the plan to be
 executed, and the container plan prescribes these pushes. M8 needs the operator.
 
 | Step | Status | Commit | Tests (.NET Management / platform / WebApp) | Notes |
 |---|---|---|---|---|
-| M1a | publishing | | 69 / 250 / - | Planner `01-plan` EXECUTE; executor `02-exec-a1` (standard) COMPLETE, no deviations. Status review `03-verify`: ACHIEVED (12 of 12). |
-| M1b | not started | | | |
+| M1a | done | df96417 | 69 / 250 / - | Planner `01-plan` EXECUTE; executor `02-exec-a1` (standard) COMPLETE, no deviations. Status review `03-verify`: ACHIEVED (12 of 12). Published `04-publish`: CI and deploy green, health 200. |
+| M1b | publishing (attempt 1) | | 78 / 250 / 47 | Planner `01-plan` EXECUTE; executor `02-exec-a1` (standard) COMPLETE. Status review `03-verify`: ACHIEVED (13 of 13). |
 | M2 | not started | | | |
 | M3a | not started | | | |
 | M3b | not started | | | |

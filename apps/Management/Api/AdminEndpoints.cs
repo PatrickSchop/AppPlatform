@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using PS.AppPlatform.Auth;
+using PS.AppPlatform.Endpoints;
 using PS.Management.Api.Contracts;
 using PS.Management.Registry;
 
@@ -38,11 +39,11 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetApplicationAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var app = await db.Applications.FirstOrDefaultAsync(a => a.Id == id, cancellationToken: ct);
         if (app == null)
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
 
         var roles = await (from r in db.Roles
                            where r.ApplicationId == id
@@ -62,15 +63,15 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> PatchApplicationAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<PatchApplicationRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -80,18 +81,22 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
+        }
+        catch (RegistryConflictException ex)
+        {
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
     public async Task<IActionResult> DeleteRoleAsync(HttpRequest req, string appId, string roleId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(roleId, out var roleIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         try
         {
@@ -101,11 +106,11 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
@@ -113,7 +118,7 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetTenantsAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var tenants = await (from t in db.Tenants
                              where t.ApplicationId == id
@@ -126,15 +131,15 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> CreateTenantAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<CreateTenantRequest>(req, ct);
         if (body == null || string.IsNullOrEmpty(body.Name))
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -142,24 +147,28 @@ public sealed class AdminEndpoints(
             logger.LogInformation("Admin {Actor} created tenant {Name} in app {AppId}", oid, body.Name, id);
             return new CreatedResult("", null);
         }
+        catch (RegistryNotFoundException)
+        {
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
+        }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
     public async Task<IActionResult> PatchTenantAsync(HttpRequest req, string appId, string tenantId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<PatchTenantRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -169,22 +178,22 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
     public async Task<IActionResult> DeleteTenantAsync(HttpRequest req, string appId, string tenantId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         try
         {
@@ -194,11 +203,11 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
@@ -206,7 +215,7 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetTeamsAsync(HttpRequest req, string appId, string tenantId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var teams = await (from t in db.Teams
                            where t.TenantId == tenantIdGuid
@@ -219,15 +228,15 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> CreateTeamAsync(HttpRequest req, string appId, string tenantId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<CreateTeamRequest>(req, ct);
         if (body == null || string.IsNullOrEmpty(body.Name))
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -237,26 +246,26 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
     public async Task<IActionResult> PatchTeamAsync(HttpRequest req, string appId, string tenantId, string teamId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) || !Guid.TryParse(teamId, out var teamIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<PatchTeamRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -266,22 +275,22 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
     public async Task<IActionResult> DeleteTeamAsync(HttpRequest req, string appId, string tenantId, string teamId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) || !Guid.TryParse(teamId, out var teamIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         try
         {
@@ -291,11 +300,11 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
@@ -303,7 +312,7 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetUsersAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var appTenantIds = await db.Tenants.Where(t => t.ApplicationId == id).Select(t => t.Id).ToListAsync(ct);
 
@@ -325,19 +334,19 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> CreateUserAsync(HttpRequest req, string appId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var id))
-            return new BadRequestObjectResult(new { error = "invalid_app_id" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidAppId));
 
         var identity = req.HttpContext.User.GetIdentityKey();
         if (identity == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<CreateUserRequest>(req, ct);
         if (body == null || string.IsNullOrWhiteSpace(body.DisplayName))
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         var actor = await registryService.FindUserAsync(identity, ct);
         if (actor == null)
-            return new ObjectResult(new { error = "actor_not_registered" }) { StatusCode = 403 };
+            return new ObjectResult(PlatformErrors.Body(ManagementErrors.ActorNotRegistered)) { StatusCode = 403 };
 
         try
         {
@@ -353,7 +362,7 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryValidationException ex)
         {
@@ -364,11 +373,11 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetUserAsync(HttpRequest req, string appId, string userId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(userId, out var userIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userIdGuid, cancellationToken: ct);
         if (user == null)
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
 
         var appTenantIds = await db.Tenants.Where(t => t.ApplicationId == appIdGuid).Select(t => t.Id).ToListAsync(ct);
 
@@ -402,15 +411,15 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> PatchUserAsync(HttpRequest req, string appId, string userId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(userId, out var userIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<PatchUserRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -420,7 +429,7 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
     }
 
@@ -428,7 +437,7 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> GetMembersAsync(HttpRequest req, string appId, string tenantId, string teamId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) || !Guid.TryParse(teamId, out var teamIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var teamMembers = await (from tm in db.TeamMembers
                                  where tm.TeamId == teamIdGuid
@@ -451,15 +460,15 @@ public sealed class AdminEndpoints(
     public async Task<IActionResult> AddMemberAsync(HttpRequest req, string appId, string tenantId, string teamId, CancellationToken ct)
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) || !Guid.TryParse(teamId, out var teamIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<AddMemberRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -469,16 +478,15 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryValidationException ex)
         {
-            var details = new Dictionary<string, string> { { ex.Field ?? "unknown", "invalid" } };
-            return new BadRequestObjectResult(new { error = "validation", details });
+            return new BadRequestObjectResult(new { error = ex.Message, field = ex.Field });
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
@@ -486,15 +494,15 @@ public sealed class AdminEndpoints(
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) ||
             !Guid.TryParse(teamId, out var teamIdGuid) || !Guid.TryParse(memberId, out var memberIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         var body = await DeserializeAsync<SetRolesRequest>(req, ct);
         if (body == null)
-            return new BadRequestObjectResult(new { error = "invalid_body" });
+            return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         try
         {
@@ -504,16 +512,15 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryValidationException ex)
         {
-            var details = new Dictionary<string, string> { { ex.Field ?? "unknown", "invalid" } };
-            return new BadRequestObjectResult(new { error = "validation", details });
+            return new BadRequestObjectResult(new { error = ex.Message, field = ex.Field });
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 
@@ -521,11 +528,11 @@ public sealed class AdminEndpoints(
     {
         if (!Guid.TryParse(appId, out var appIdGuid) || !Guid.TryParse(tenantId, out var tenantIdGuid) ||
             !Guid.TryParse(teamId, out var teamIdGuid) || !Guid.TryParse(memberId, out var memberIdGuid))
-            return new BadRequestObjectResult(new { error = "invalid_ids" });
+            return new BadRequestObjectResult(PlatformErrors.Body(ManagementErrors.InvalidIds));
 
         var oid = req.HttpContext.User.GetIdentityKey()?.ObjectId;
         if (oid == null)
-            return new UnauthorizedResult();
+            return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
         try
         {
@@ -535,11 +542,11 @@ public sealed class AdminEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundObjectResult(new { error = "not_found" });
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ObjectResult(new { error = ex.Code }) { StatusCode = 409 };
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
         }
     }
 

@@ -225,7 +225,7 @@ public class RegistryEndpointTests
         // Assert
         Assert.NotNull(result);
         // Should return 404 if no memberships for this identity (user not in DB)
-        Assert.IsType<NotFoundResult>(result);
+        Assert.IsType<NotFoundObjectResult>(result);
     }
 
     [Fact]
@@ -292,7 +292,7 @@ public class RegistryEndpointTests
 
         // Assert
         Assert.NotNull(result);
-        var notFoundResult = Assert.IsType<NotFoundResult>(result);
+        var notFoundResult = Assert.IsType<NotFoundObjectResult>(result);
         Assert.Equal(404, notFoundResult.StatusCode);
     }
 
@@ -332,8 +332,7 @@ public class RegistryEndpointTests
 
         // Should NOT be 403 — the app's ServicePrincipalId was registered
         // It should be 404 (no user memberships yet) or 200, not 403
-        Assert.IsNotType<ObjectResult>(getResult); // ObjectResult with 403 would fail this
-        Assert.IsType<NotFoundResult>(getResult);  // no memberships → 404
+        Assert.IsType<NotFoundObjectResult>(getResult);  // no memberships → 404, not 403
     }
 }
 

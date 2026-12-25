@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PS.AppPlatform.Auth;
+using PS.AppPlatform.Endpoints;
 using PS.AppPlatform.Tenancy;
 using PS.Management.Api.Contracts;
 using PS.Management.Registry;
@@ -21,12 +22,12 @@ public sealed class InvitationEndpoints(
         {
             var actorIdentity = req.HttpContext.User.GetIdentityKey();
             if (actorIdentity == null)
-                return new UnauthorizedResult();
+                return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
             // The registry user of the acting admin: its id is not the Entra oid.
             var actor = await registryService.FindUserAsync(actorIdentity, ct);
             if (actor == null)
-                return new ObjectResult(new { error = "actor_not_registered" }) { StatusCode = 403 };
+                return new ObjectResult(PlatformErrors.Body(ManagementErrors.ActorNotRegistered)) { StatusCode = 403 };
 
             var (invitationId, token, expiresUtc) = await registryService.CreateInvitationAsync(
                 userId, actor.Id, options.Value, ct);
@@ -36,11 +37,11 @@ public sealed class InvitationEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            return new ConflictObjectResult(new { code = ex.Code });
+            return new ConflictObjectResult(PlatformErrors.Body(ex.Code));
         }
     }
 
@@ -70,7 +71,7 @@ public sealed class InvitationEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
     }
 
@@ -84,7 +85,7 @@ public sealed class InvitationEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
     }
 
@@ -98,13 +99,13 @@ public sealed class InvitationEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            if (ex.Code == "invitation_expired" || ex.Code == "invitation_used")
-                return new StatusCodeResult(StatusCodes.Status410Gone);
-            return new ConflictObjectResult(new { code = ex.Code });
+            if (ex.Code is ManagementErrors.InvitationExpired or ManagementErrors.InvitationUsed)
+                return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = StatusCodes.Status410Gone };
+            return new ConflictObjectResult(PlatformErrors.Body(ex.Code));
         }
     }
 
@@ -115,7 +116,7 @@ public sealed class InvitationEndpoints(
         {
             var callerIdentity = req.HttpContext.User.GetIdentityKey();
             if (callerIdentity == null)
-                return new UnauthorizedResult();
+                return new UnauthorizedObjectResult(PlatformErrors.Body(PlatformErrors.Unauthorized));
 
             await registryService.AcceptInvitationAsync(token, callerIdentity, ct);
 
@@ -136,13 +137,13 @@ public sealed class InvitationEndpoints(
         }
         catch (RegistryNotFoundException)
         {
-            return new NotFoundResult();
+            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
         catch (RegistryConflictException ex)
         {
-            if (ex.Code == "invitation_expired" || ex.Code == "invitation_used")
-                return new StatusCodeResult(StatusCodes.Status410Gone);
-            return new ConflictObjectResult(new { code = ex.Code });
+            if (ex.Code is ManagementErrors.InvitationExpired or ManagementErrors.InvitationUsed)
+                return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = StatusCodes.Status410Gone };
+            return new ConflictObjectResult(PlatformErrors.Body(ex.Code));
         }
     }
 }
