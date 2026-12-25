@@ -105,6 +105,20 @@ This is step M7. It covers:
 
 ## Steps
 
+The steps are executed from the step documents in
+[management-update-v1/](management-update-v1/README.md), which also list where they deviate from the
+text below. Progress: [management-update-v1-progress.md](management-update-v1-progress.md).
+
+| Step | Document | Approval |
+|---|---|---|
+| M1 | [M1a](management-update-v1/step-M1a-backend-wiring.md), [M1b](management-update-v1/step-M1b-error-codes.md) | no |
+| M2 | [M2](management-update-v1/step-M2-stylesheet-startup-shell.md) | no |
+| M3 | [M3a](management-update-v1/step-M3a-restyle-dialogs-and-simple-pages.md), [M3b](management-update-v1/step-M3b-restyle-data-pages.md) | no |
+| M4 | [M4](management-update-v1/step-M4-errors-typing-lint.md) | no |
+| M5, M6 | [M5](management-update-v1/step-M5-settings-and-plan-docs.md) | no |
+| M7 | [M7](management-update-v1/step-M7-security-review.md) | no |
+| M8 | [M8](management-update-v1/step-M8-deployed-verification.md) | yes: the operator signs in |
+
 ### M1. Backend wiring on platform helpers (B5, B6, M-S1, M-S3)
 
 - `apps/Management/Program.cs`:
