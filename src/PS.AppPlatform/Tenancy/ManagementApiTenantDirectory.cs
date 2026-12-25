@@ -38,6 +38,12 @@ public sealed class ManagementApiTenantDirectory : ITenantDirectory
 
     public async Task<UserMemberships?> GetMembershipsAsync(IdentityKey identity, CancellationToken ct)
     {
+        // Reject non-GUID identity values before they reach the URL. Tokens from a real Entra
+        // authority always carry GUIDs in oid/tid, so a non-GUID here would either be a malformed
+        // token or a crafted path-traversal / query-injection attempt on the registry URL.
+        if (!Guid.TryParse(identity.ObjectId, out _) || !Guid.TryParse(identity.IssuerTenantId, out _))
+            throw new ArgumentException("ObjectId and IssuerTenantId must be valid GUIDs.");
+
         var token = await GetTokenAsync(ct);
         var url = $"{_options.Url}/api/registry/v1/applications/{_manifest.Key}/users/{identity.ObjectId}/memberships?tid={identity.IssuerTenantId}";
 

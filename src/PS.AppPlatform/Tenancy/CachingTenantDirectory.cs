@@ -21,6 +21,10 @@ public sealed class CachingTenantDirectory : ITenantDirectory
     private readonly ILogger<CachingTenantDirectory> _logger;
     private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
 
+    // Production cap on the number of cached identities. Tests override this via reflection.
+    private const int DefaultMaxCacheSize = 10_000;
+    private int _maxCacheSize = DefaultMaxCacheSize;
+
     private sealed class CacheEntry
     {
         public Lazy<Task<UserMemberships?>> Pending = null!;
@@ -155,6 +159,16 @@ public sealed class CachingTenantDirectory : ITenantDirectory
         };
 
         // GetOrAdd ensures only one Lazy per key
+        // Before adding, bound the cache: sweep expired entries first, then evict the oldest
+        // by FetchedAt if still at the cap. Stops memory growth under many distinct identities.
+        if (_cache.Count >= _maxCacheSize)
+        {
+            SweepExpiredEntries(now);
+            if (_cache.Count >= _maxCacheSize)
+            {
+                EvictOldestEntry();
+            }
+        }
         var cached = _cache.GetOrAdd(key, newEntry);
 
         try
@@ -189,5 +203,31 @@ public sealed class CachingTenantDirectory : ITenantDirectory
         await using var scope = _scopeFactory.CreateAsyncScope();
         var directory = (ITenantDirectory)scope.ServiceProvider.GetRequiredService(_innerDirectoryType);
         return await directory.GetMembershipsAsync(identity, ct);
+    }
+
+    private void SweepExpiredEntries(DateTimeOffset now)
+    {
+        foreach (var kv in _cache)
+        {
+            var expireDuration = kv.Value.IsNull ? _nullCacheDuration : _cacheDuration;
+            if (now - kv.Value.FetchedAt > expireDuration)
+                _cache.TryRemove(kv.Key, out _);
+        }
+    }
+
+    private void EvictOldestEntry()
+    {
+        string? oldestKey = null;
+        DateTimeOffset oldestAt = DateTimeOffset.MaxValue;
+        foreach (var kv in _cache)
+        {
+            if (kv.Value.FetchedAt < oldestAt)
+            {
+                oldestAt = kv.Value.FetchedAt;
+                oldestKey = kv.Key;
+            }
+        }
+        if (oldestKey != null)
+            _cache.TryRemove(oldestKey, out _);
     }
 }

@@ -75,7 +75,7 @@ public class ManagementApiTenantDirectoryTests
     public async Task GetMembershipsAsync_Returns200_DeserializesUserMemberships()
     {
         var handler = new FakeHttpMessageHandler();
-        var identity = new IdentityKey("user-oid", "tenant-id");
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
 
         var expected = new UserMemberships(
             Guid.NewGuid(),
@@ -104,7 +104,7 @@ public class ManagementApiTenantDirectoryTests
     public async Task GetMembershipsAsync_Returns404_ReturnsNull()
     {
         var handler = new FakeHttpMessageHandler();
-        var identity = new IdentityKey("user-oid", "tenant-id");
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
 
         handler.Handler = async (req) =>
             new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
@@ -119,7 +119,7 @@ public class ManagementApiTenantDirectoryTests
     public async Task GetMembershipsAsync_Returns500_ThrowsUnavailableException()
     {
         var handler = new FakeHttpMessageHandler();
-        var identity = new IdentityKey("user-oid", "tenant-id");
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
 
         handler.Handler = async (req) =>
             new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError);
@@ -136,7 +136,7 @@ public class ManagementApiTenantDirectoryTests
     public async Task GetMembershipsAsync_TimesOut_ThrowsUnavailableException()
     {
         var handler = new FakeHttpMessageHandler();
-        var identity = new IdentityKey("user-oid", "tenant-id");
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
 
         handler.Handler = async (req) =>
         {
@@ -169,5 +169,38 @@ public class ManagementApiTenantDirectoryTests
             () => directory.GetMembershipsAsync(identity, default));
 
         Assert.NotNull(ex);
+    }
+
+    [Fact]
+    public async Task GetMembershipsAsync_NonGuidObjectId_ThrowsArgumentException()
+    {
+        var handler = new FakeHttpMessageHandler();
+        var validTid = Guid.NewGuid().ToString();
+        var identity = new IdentityKey("../admin", validTid);
+
+        // Even if the handler returns OK, the call must not reach HTTP because the GUID guard runs first.
+        handler.Handler = async (req) =>
+            new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+
+        var directory = CreateDirectory(handler);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => directory.GetMembershipsAsync(identity, default));
+    }
+
+    [Fact]
+    public async Task GetMembershipsAsync_NonGuidIssuerTenantId_ThrowsArgumentException()
+    {
+        var handler = new FakeHttpMessageHandler();
+        var validOid = Guid.NewGuid().ToString();
+        var identity = new IdentityKey(validOid, "abc&appKey=x");
+
+        handler.Handler = async (req) =>
+            new HttpResponseMessage(System.Net.HttpStatusCode.OK);
+
+        var directory = CreateDirectory(handler);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => directory.GetMembershipsAsync(identity, default));
     }
 }

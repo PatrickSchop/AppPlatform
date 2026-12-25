@@ -18,7 +18,7 @@ export const platformAuthInterceptor: HttpInterceptorFn = (req, next) => {
 
   const isConfigRequest = reqUrl.includes('/configuration.json');
   const isCrossOrigin = !reqUrl.startsWith(apiRoot) && reqUrl.startsWith('http');
-  const isApiRequest = apiRoot && reqUrl.startsWith(apiRoot);
+  const isApiRequest = apiRoot && (reqUrl === apiRoot || reqUrl.startsWith(apiRoot + '/'));
 
   if (isConfigRequest || isCrossOrigin || !isApiRequest) {
     return next(req);
