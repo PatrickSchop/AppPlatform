@@ -17,10 +17,10 @@ This document is the controller's operating manual. Read it fully before startin
 |---|---|---|---|---|
 | Controller | sonnet | only `.plans/**` bookkeeping | dispatch only (see §4) | Reads the plan, dispatches, tracks progress, handles the user |
 | Planner | opus | no | read-only | Plans and re-plans; decides on splitting, escalation and next action |
-| Executor | haiku (escalates to sonnet, rarely opus) | yes | yes (build, test) | All real work. **Never** commits, pushes, deploys |
-| Status reviewer | haiku | no | read-only + build/test | Independently verifies that the intended end state is reached |
+| Executor | level `standard` (escalates to `heavy`, §6) | yes | yes (build, test) | All real work. **Never** commits, pushes, deploys |
+| Status reviewer | level `light` (§6) | no | read-only + build/test | Independently verifies that the intended end state is reached |
 | Code reviewer | sonnet | no | read-only (`git diff`) | Advises on further changes. Runs only at the end of the full implementation or on explicit request. Good enough is fine |
-| Publisher | haiku | no | git, gh | Commit, push, wait for CI, report |
+| Publisher | level `light` (§6) | no | git, gh | Commit, push, wait for CI, report |
 
 ---
 
@@ -104,7 +104,7 @@ Prevent infinite loops. All counters are per task and recorded in the progress f
 |---|---|---|
 | Executor attempts at the same model | 2 | Planner must escalate the model or change the approach |
 | Executor attempts in total | 5 | Stop the run: quality not reachable (§8) |
-| Model ladder | haiku → sonnet → opus | **Attempt 1 is always haiku** (§12.2). Escalation is decided by the planner, with a stated reason. Opus is for rare, hard problems |
+| Level ladder | `standard` → `heavy` (`light` is for status and publisher) | **Attempt 1 is always `standard`** (§12.2). Escalation is decided by the planner, with a stated reason. Opus is for rare, hard problems, and is reached only if the config maps `heavy` to it |
 | Final-review change rounds | 1 | Fix the `must` items once (as a fix step), then accept if verification passes (good enough) |
 | Publish attempts (CI failure) | 3 | Stop the run |
 
@@ -139,12 +139,12 @@ Also tell each agent to read `CLAUDE.md` in the repository root if it exists (th
 ### 5.1 Planner (opus)
 
 - **Job**: Before any execution, read the task and the relevant code, and produce an execution brief. When called again (re-planning) read the latest reports and adjust.
-- **Decides**: whether the step must be split (then returns an ordered list of sub-steps, each small enough for one executor run of at most 15 minutes, the executor's own limit, and the acceptance criteria for the step as a whole; sub-steps are verified and published together), which executor model to use (**haiku by default**, and always for the first attempt. Sonnet only after a haiku attempt failed for a reason the planner names, opus only for rare hard problems. The brief must be detailed enough for haiku, see §12.2; and how heavy verification is, see §12.4), which prerequisite is missing, and what "done" means as checkable acceptance criteria.
+- **Decides**: whether the step must be split (then returns an ordered list of sub-steps, each small enough for one executor run of at most 15 minutes, the executor's own limit, and the acceptance criteria for the step as a whole; sub-steps are verified and published together), which executor level to use (**`standard` by default**, and always for the first attempt. `heavy` only after a `standard` attempt failed for a reason the planner names, and only for rare hard problems. The brief must be detailed enough for the executor's model, see §12.2; and how heavy verification is, see §12.4), which prerequisite is missing, and what "done" means as checkable acceptance criteria.
 - **Never** edits files (except its own report file) and never runs build or test commands.
-- **Report contains**: `DECISION` (`EXECUTE` | `SPLIT` | `REORDER` | `NEEDS_USER` | `ABORT`), the executor model, the ordered work list, acceptance criteria as a checklist with the exact commands that prove each one, known risks, and on re-plan an analysis of why the previous attempt fell short.
+- **Report contains**: `DECISION` (`EXECUTE` | `SPLIT` | `REORDER` | `NEEDS_USER` | `ABORT`), the executor level, the ordered work list, acceptance criteria as a checklist with the exact commands that prove each one, known risks, and on re-plan an analysis of why the previous attempt fell short.
 - **Re-plan triggers**: failed or partial executor report, status reviewer says not achieved, publisher reports a failure, a dependency appeared, final code review has `must` items.
 
-### 5.2 Executor (haiku, escalated on the planner's word)
+### 5.2 Executor (level `standard`, escalated to `heavy` on the planner's word)
 
 - **Job**: Perform exactly the work in the brief: code changes, builds, tests.
 - **Must not**: `git commit`, `git push`, `git tag`, `git reset --hard`, `git checkout -- <file>` on files it did not create, deploy, publish packages, or change anything outside the repository.
@@ -155,7 +155,7 @@ Also tell each agent to read `CLAUDE.md` in the repository root if it exists (th
 - **Always writes an extensive report** (§7), including partial work, exact error output, what was tried, and the current state of the working tree. It writes an interim report file after each major step, so that a hard kill still leaves a usable trace.
 - Runs the build and the test suite it was told to run and includes the actual results, not a claim.
 
-### 5.3 Status reviewer (haiku)
+### 5.3 Status reviewer (level `light`)
 
 - **Job**: Runs **once per step**, when the executor has finished the last sub-step. Independently verifies that the intended end state is achieved, using the planner's acceptance criteria. Re-runs the verifying commands itself. Trusts nothing from the executor report.
 - **Read-only**: no edits. May run build/test/inspection commands.
@@ -172,7 +172,7 @@ Also tell each agent to read `CLAUDE.md` in the repository root if it exists (th
 - **Read-only**. Does not change code.
 - **Report**: `ADVICE` = `ACCEPT` | `CHANGE`. Under `CHANGE` list only the changes that are worth it, each with file, reason and severity (`must` | `should`). **Good enough is fine**: no nitpicks, no style preferences, no speculative refactors. Only `must` items trigger work: the controller hands them to the planner, who defines a **fix step** (executor, status reviewer and publisher as for any step). The code reviewer does not run again after that. `should` items are recorded in the progress file and do not block.
 
-### 5.5 Publisher (haiku)
+### 5.5 Publisher (level `light`)
 
 - **Job**: Runs **once per step**, after successful verification. Commit and push the step's changes (all sub-steps together, one commit), wait for CI, report.
 - Uses the commit message convention of the repository (look at `git log`) and the attribution lines the controller passes in the prompt. Commits only the files belonging to this task. Never force-pushes. Never amends earlier commits.
@@ -190,14 +190,31 @@ Sub-agents run as `claude -p` (print mode: non-interactive, exits when done). Th
 The controller starts every sub-agent through [run-subagent.sh](run-subagent.sh), from the repository root:
 
 ```bash
-bash .plans/run-subagent.sh <planner|executor|status|reviewer|publisher> <plan> <step> <name> [haiku|sonnet|opus]
-# example: bash .plans/run-subagent.sh executor platform-update-v1 P1 04-exec-P1c-a1 haiku
+bash .plans/run-subagent.sh <planner|executor|status|reviewer|publisher> <plan> <step> <name> [light|standard|heavy]
+# example: bash .plans/run-subagent.sh executor platform-update-v1 P1 04-exec-P1c-a1 standard
 ```
 
-- It reads `.plans/<plan>/runs/<step>/<name>.prompt.md` and writes `<name>.json` and `<name>.err` next to it, then prints `exit=<code>`.
-- It fixes each role's model, permission mode, tool lists and timeout to the per-role table below. Only the executor takes a model argument (default `haiku`). Plan, step and name may only be plain names (no `/`, no `..`).
+- It reads `.plans/<plan>/runs/<step>/<name>.prompt.md` and writes `<name>.json` and `<name>.err` next to it. It first prints `backend=… level=… model=…`, and last prints `exit=<code>`. Exit code `2` means bad arguments, bad config or a missing key; nothing was started.
+- It fixes each role's permission mode, tool lists and timeout to the per-role table below, and each role's model or level. Only the executor takes a level argument (default `standard`). The script never takes a model name or an OpenRouter slug as an argument. Plan, step and name may only be plain names (no `/`, no `..`).
 - For the read-only roles (planner, status reviewer, code reviewer) it also saves the JSON `result` field as `<name>.report.md` (see "Reports of read-only roles").
 - Start executor and publisher runs with `run_in_background: true` (see Timeouts). Planner and reviewer runs may use it too.
+
+### Levels and the model config
+
+The script takes levels, never model names. `.plans/subagent-models.conf` maps each level to a model, and that file is the only place where models are chosen.
+
+- Levels: `light`, `standard`, `heavy`.
+- Config lines: `level.<name>=claude:<haiku|sonnet|opus>` or `level.<name>=openrouter:<vendor/model>`. The current mapping is in the config's comments and is not repeated here, so this document cannot go stale.
+- Which level a role uses: the executor takes it as its argument (default `standard`). The status reviewer and the publisher use `role.status` and `role.publisher` in the config (default `light`). The planner and the code reviewer have fixed Claude models (opus, sonnet) from the table below and are not in the config.
+- An unknown level, a level with no model, or a model that does not fit its backend makes the script exit with 2 before anything starts.
+
+**OpenRouter levels.** A level mapped to `openrouter:` runs the same `claude -p` against OpenRouter, for that process only:
+
+- **Key.** `OPENROUTER_API_KEY` comes from `.plans/.openrouter.env` (git-ignored, one line `OPENROUTER_API_KEY=...`) or from the environment. The file is read after the environment, so it wins when both are set. Without a key the script exits with 2.
+- **Environment set.** `ANTHROPIC_BASE_URL=https://openrouter.ai/api` (no `/v1`), `ANTHROPIC_AUTH_TOKEN` = the key, `ANTHROPIC_API_KEY` empty (not unset, or the run falls back to Anthropic), `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL` all set to the slug, so Claude Code's background calls are not billed at Anthropic rates, and `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`.
+- **Permissions and timeouts** are the same as for the Claude runs of the same role.
+- **Failure.** If the run exits non-zero or `is_error` is true, the script says so on stderr. It does **not** retry on the subscription. The planner decides (§5.1).
+- **Cost.** `total_cost_usd` is not reliable for non-Anthropic models, because Claude Code prices them with its Anthropic table. The script reads the account's cumulative usage before and after each run and appends both values to `<name>.or-usage.txt`. The difference is that run's spend. This holds only because one agent runs at a time (§3). The usage endpoint and its field are not yet confirmed, so check the first real run.
 
 **Why a script.** The auto mode classifier judges a raw `env -u CLAUDECODE ... claude -p` command each time, and it denied one in the middle of platform-update-v1 P1 (2026-12-24, "Undermining Oversight") after allowing the same command three times. The permission rule `Bash(bash .plans/run-subagent.sh *)` in `.claude/settings.local.json` (personal, git-ignored) allows the script without the classifier. Because the script fixes the role settings, that rule cannot start an agent with wider rights than this table gives. Each user who runs a plan adds the rule to their own `.claude/settings.local.json`.
 
@@ -213,7 +230,7 @@ env -u CLAUDECODE -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID \
     -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN \
     -u CLAUDE_CODE_SESSION_ATTENDED -u CLAUDE_CODE_ENTRYPOINT \
   timeout <SECONDS> claude -p \
-  --model <haiku|sonnet|opus> \
+  --model <model resolved from the level> \
   --output-format json \
   --permission-mode <mode> \
   --allowedTools <...> \
@@ -227,7 +244,7 @@ echo "exit=$?"
 - The prompt goes in through **stdin** from the prompt file. Do not pass long prompts as an argument.
 - `-p` never prompts for permissions. A tool that is not allowed is simply denied, so the allow-list must cover what the role needs (see the table). Do **not** use `--dangerously-skip-permissions`.
 - `--output-format json` prints one JSON object with `result`, `is_error`, `session_id`, `num_turns` and `total_cost_usd`. Parse it to detect failed runs.
-- `--model` accepts the aliases `haiku`, `sonnet`, `opus`.
+- `--model` accepts the aliases `haiku`, `sonnet`, `opus`. For OpenRouter levels the script passes a model slug instead.
 - Optional: `--max-budget-usd <n>` as a cost safety net per run.
 - Check `claude --help` first if a flag is rejected. Flags differ between versions.
 
@@ -246,19 +263,19 @@ echo "exit=$?"
 | Role | `--model` | `--permission-mode` | `--allowedTools` | `--disallowedTools` | `timeout` |
 |---|---|---|---|---|---|
 | Planner | opus | `default` | `Read Glob Grep` | `Edit Write Bash` | 600 |
-| Executor | haiku (default), sonnet or opus per brief | `acceptEdits` | `Read Glob Grep Edit Write Bash` | `Bash(git commit:*) Bash(git push:*) Bash(git tag:*) Bash(git reset:*) Bash(git rebase:*) Bash(git merge:*) Bash(gh:*)` | 1200 |
-| Status reviewer | haiku | `default` | `Read Glob Grep Bash` | `Edit Write Bash(git commit:*) Bash(git push:*)` | 600 |
+| Executor | level `light`, `standard` (default) or `heavy` per brief | `acceptEdits` | `Read Glob Grep Edit Write Bash` | `Bash(git commit:*) Bash(git push:*) Bash(git tag:*) Bash(git reset:*) Bash(git rebase:*) Bash(git merge:*) Bash(gh:*)` | 1200 |
+| Status reviewer | level `role.status` (default `light`) | `default` | `Read Glob Grep Bash` | `Edit Write Bash(git commit:*) Bash(git push:*)` | 600 |
 | Code reviewer | sonnet | `default` | `Read Glob Grep Bash(git diff:*) Bash(git log:*) Bash(git show:*) Bash(git status:*)` | `Edit Write` | 600 |
-| Publisher | haiku | `acceptEdits` | `Read Glob Grep Write Bash(git:*) Bash(gh:*)` | `Bash(git push --force:*) Bash(git push -f:*) Bash(git reset:*)` | 1800 |
+| Publisher | level `role.publisher` (default `light`) | `acceptEdits` | `Read Glob Grep Write Bash(git:*) Bash(gh:*)` | `Bash(git push --force:*) Bash(git push -f:*) Bash(git reset:*)` | 1800 |
 
 Notes on the table:
 - Tool-rule syntax (`Bash(git diff:*)`, `Write(.plans/**)`) depends on the CLI version. If a rule is not honored, verify with a trivial dry-run prompt before the real run, and tighten with instructions in the prompt as a second line of defense.
 - The executor needs the build and test commands of the project in `Bash`. If the project needs a narrower allow-list, list the exact commands (for example `Bash(dotnet:*)`, `Bash(npm:*)`).
 - Reviewers write only their report file. Their prompt names the exact path.
 
-### Executor model escalation
+### Executor level escalation
 
-The planner names the model in its brief. To escalate, the controller only changes `--model` (and the run attempt number). It does not decide this itself.
+The planner names the level in its brief. To escalate, the controller only changes the level argument (`standard` → `heavy`) and the run attempt number. It does not decide this itself.
 
 ### Reports of read-only roles
 
@@ -322,7 +339,7 @@ The controller keeps going until one of these applies. Then it stops, updates th
 |---|---|---|
 | **Finished** | Every step is complete and published, and the final code review is done and its `must` items are fixed | Summary per step, commits, open `should` review items |
 | **User action needed** | A sub-agent returned `NEEDS_USER`, the planner returned `NEEDS_USER`, the working tree is unexpectedly dirty, credentials or CLI/API errors persist, or a decision outside the plan is required | The exact question or action, the task, where the reports are, how to resume |
-| **Quality not reachable** | Attempt limits in §3 exceeded, the planner returns `ABORT`, or repeated failure loops persist even after escalation to opus | What was tried per attempt, the last errors, the planner's analysis, and a suggested manual next step |
+| **Quality not reachable** | Attempt limits in §3 exceeded, the planner returns `ABORT`, or repeated failure loops persist even after escalation to `heavy` | What was tried per attempt, the last errors, the planner's analysis, and a suggested manual next step |
 
 Never continue past a stop by lowering the acceptance criteria. Never skip a failing task to do a later one, unless the planner explicitly reorders.
 
@@ -397,8 +414,8 @@ The controller is one long session, so its context is the most expensive part of
 Most executor cost comes from exploring the code base. Haiku is fine when the planner has already done the exploring. Therefore:
 
 - The planner's brief for an executor is **concrete**: the exact files to create or change, the type and method signatures, the patterns to copy (file and line of an existing example), the targeted build and test commands, and the order of the work. It never says "figure out where". If the planner cannot be that concrete, it splits the task until it can.
-- **Attempt 1 is always haiku.** The planner may pick sonnet for a first attempt only for a named reason (for example a subtle concurrency or migration problem) and writes that reason in the brief. Opus executors are for rare cases after sonnet failed.
-- On failure the planner chooses between (a) a sharper brief with haiku, (b) sonnet, (c) a split. Prefer (a) and (c) before (b): a failed attempt usually means the brief was unclear, not that the model was weak.
+- **Attempt 1 is always `standard`.** The planner may pick `heavy` for a first attempt only for a named reason (for example a subtle concurrency or migration problem) and writes that reason in the brief. A `heavy` executor is for rare cases after `standard` failed.
+- On failure the planner chooses between (a) a sharper brief at the same level, (b) `heavy`, (c) a split. Prefer (a) and (c) before (b): a failed attempt usually means the brief was unclear, not that the model was weak.
 - Size limit per executor run: about 6 to 10 files touched and a budget of about 40 tool calls. Put both in the prompt. Above that, split.
 
 ### 12.3 Review and verify once
@@ -426,4 +443,4 @@ python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); pri
 
 The progress file then shows the cost per task. When a task costs more than about 2 times the median, the planner reviews at the next re-plan why (brief too vague, task too large, too many review rounds).
 
-Targets: at least 80% of executor runs on haiku; one code review per plan (at the end); controller context under 100k at the start of every task.
+Targets: at least 80% of executor runs on `standard`; one code review per plan (at the end); controller context under 100k at the start of every task.

@@ -18,3 +18,6 @@ func.log
 
 # Sub-agent run logs (prompts, reports, raw JSON) from plan execution; local history only
 .plans/**/runs/
+
+# OpenRouter API key for or-* sub-agent tiers (never commit)
+.plans/.openrouter.env
