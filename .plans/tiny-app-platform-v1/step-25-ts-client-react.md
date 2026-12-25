@@ -1,4 +1,4 @@
-﻿# Step 25 â€” `@PS/app-client-react`
+﻿# Step 25 â€” `@patrickschop/app-client-react`
 
 **Phase:** 5 â€” Front-end
 **Depends on:** Step 24
@@ -6,7 +6,7 @@
 
 ## Goal
 
-The React adapter â€” hooks and a provider over `@PS/app-client`. Same thinness rule as
+The React adapter â€” hooks and a provider over `@patrickschop/app-client`. Same thinness rule as
 Step 24: under ~300 lines of non-test source.
 
 This package is the actual test of the Â§4 claim. If it needs any backend change, front-end
@@ -18,12 +18,12 @@ flexibility was not real. It should need none.
 
 ```json
 {
-  "name": "@PS/app-client-react",
+  "name": "@patrickschop/app-client-react",
   "version": "0.1.0",
   "type": "module",
   "peerDependencies": {
     "react": ">=18.0.0",
-    "@PS/app-client": "^0.1.0"
+    "@patrickschop/app-client": "^0.1.0"
   }
 }
 ```
@@ -152,6 +152,6 @@ npm test
 
 ```powershell
 git add -A
-git commit -m "Step 25: @PS/app-client-react adapter"
+git commit -m "Step 25: @patrickschop/app-client-react adapter"
 ```
 

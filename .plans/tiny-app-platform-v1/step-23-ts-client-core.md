@@ -1,4 +1,4 @@
-# Step 23 â€” `@PS/app-client`
+# Step 23 â€” `@patrickschop/app-client`
 
 **Phase:** 5 â€” Front-end
 **Depends on:** Step 22
@@ -41,7 +41,7 @@ wrapper and goes away entirely.
 
 ```json
 {
-  "name": "@PS/app-client",
+  "name": "@patrickschop/app-client",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -284,6 +284,6 @@ node -e "const p=require('./package.json'); const d=Object.keys(p.dependencies||
 
 ```powershell
 git add -A
-git commit -m "Step 23: @PS/app-client zero-dependency TypeScript SDK"
+git commit -m "Step 23: @patrickschop/app-client zero-dependency TypeScript SDK"
 ```
 

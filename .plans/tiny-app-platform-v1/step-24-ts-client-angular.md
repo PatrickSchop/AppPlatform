@@ -1,4 +1,4 @@
-﻿# Step 24 â€” `@PS/app-client-angular`
+﻿# Step 24 â€” `@patrickschop/app-client-angular`
 
 **Phase:** 5 â€” Front-end
 **Depends on:** Step 23
@@ -6,7 +6,7 @@
 
 ## Goal
 
-A thin Angular adapter over `@PS/app-client`. **Thin is the requirement** â€” if this package
+A thin Angular adapter over `@patrickschop/app-client`. **Thin is the requirement** â€” if this package
 grows past ~300 lines of source, logic has leaked out of the core and belongs back in Step 23.
 
 ## Tasks
@@ -15,12 +15,12 @@ grows past ~300 lines of source, logic has leaked out of the core and belongs ba
 
 ```json
 {
-  "name": "@PS/app-client-angular",
+  "name": "@patrickschop/app-client-angular",
   "version": "0.1.0",
   "peerDependencies": {
     "@angular/core": ">=19.0.0",
     "@angular/common": ">=19.0.0",
-    "@PS/app-client": "^0.1.0"
+    "@patrickschop/app-client": "^0.1.0"
   }
 }
 ```
@@ -29,7 +29,7 @@ Build with `ng-packagr` so it ships as an Angular Package Format library. Target
 as the peer range even though the reference app is on 21 â€” there is no reason to exclude 19
 or 20 consumers.
 
-During development, resolve `@PS/app-client` via an npm workspace at `clients/package.json`
+During development, resolve `@patrickschop/app-client` via an npm workspace at `clients/package.json`
 rather than publishing on every change.
 
 ### 2. `provideAppPlatform`
@@ -161,6 +161,6 @@ Then check the thinness claim:
 
 ```powershell
 git add -A
-git commit -m "Step 24: @PS/app-client-angular adapter"
+git commit -m "Step 24: @patrickschop/app-client-angular adapter"
 ```
 

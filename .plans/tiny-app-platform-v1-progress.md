@@ -186,6 +186,14 @@ All three client libraries (core, Angular, React) complete and interoperable.
 
 Not verified: interactive browser checks (needs real Entra ids), and the template's deploy of `WebApp/` (npm packages are not published; the copy has no lockfile).
 
+## State after platform-update-v1 (2026-12-25)
+
+- Steps 01–26: done. Step 26 (Angular starter) was updated by platform-update-v1 (database wait,
+  shared stylesheet and toast, no casts).
+- Step 27 (React starter): not started. Its step document now requires the platform-update-v1 pieces.
+- Step 28 / Gate C: not run; it needs the React starter. The Angular half is exercised by the
+  template test (generated WebApp builds) and by the Management app in production.
+
 ## Next
 
 Step 27 — React starter.

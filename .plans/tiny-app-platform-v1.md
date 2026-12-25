@@ -19,7 +19,7 @@ Five deliverables:
 | 2 | Functions endpoint surface | `PS.AppPlatform.Functions` NuGet package (source-injected `[Function]` shims) |
 | 3 | Scaffolding | `dotnet new tinyapp` template package |
 | 4 | Azure footprint | `infra/*.bicep` + reusable GitHub Actions workflows |
-| 5 | Front-end | `@PS/app-client` + Angular/React adapters + two starters |
+| 5 | Front-end | `@patrickschop/app-client` + Angular/React adapters + two starters |
 
 ---
 
@@ -136,6 +136,12 @@ everything else is protected. Per §2(4) the gate is **authentication**, not a r
 with no token gets 401 and a caller with a valid token gets through. A 403 appears only when
 an app sets `requiredRole`.
 
+Since platform-update-v1, `GetHealth` can also report whether the database answers
+(`health:checkDatabase`, set by bicep only for serverless databases). That check is
+anonymous by necessity: the SPA waits on it before sign-in. It is cached and single-flight per
+instance, and the residual risk (keeping a serverless database awake) is documented in
+`docs/security.md`.
+
 The SPA gets the client id it signs in with from the **public** `webApp:auth` section of
 `/configuration.json` — `tenantId` (`common`), `clientId` (the **SPA** registration, not the
 API one) and `scopes`. Both ids are public by design; nothing secret is served. This differs from the source, where `Static.cs:25` carries the
@@ -225,7 +231,7 @@ C:\Dev\AppPlatform\
   samples/SampleApp/               # the regression gate (Step 14)
   templates/tinyapp/               # dotnet new template (Step 18)
   infra/                           # bicep (Step 20)
-  clients/                         # @PS/app-client{,-angular,-react} (Steps 23-25)
+  clients/                         # @patrickschop/app-client{,-angular,-react} (Steps 23-25)
   starters/angular/  starters/react/
   tests/PS.AppPlatform.Tests/
   docs/                            # runbooks
@@ -303,9 +309,9 @@ Pushing is essential because it ensures work is not lost if the session ends or 
 
 | Step | Document | Outcome |
 |---|---|---|
-| 23 | [step-23-ts-client-core.md](tiny-app-platform-v1/step-23-ts-client-core.md) | `@PS/app-client` â€” zero-dep SDK |
-| 24 | [step-24-ts-client-angular.md](tiny-app-platform-v1/step-24-ts-client-angular.md) | `@PS/app-client-angular` |
-| 25 | [step-25-ts-client-react.md](tiny-app-platform-v1/step-25-ts-client-react.md) | `@PS/app-client-react` |
+| 23 | [step-23-ts-client-core.md](tiny-app-platform-v1/step-23-ts-client-core.md) | `@patrickschop/app-client` â€” zero-dep SDK |
+| 24 | [step-24-ts-client-angular.md](tiny-app-platform-v1/step-24-ts-client-angular.md) | `@patrickschop/app-client-angular` |
+| 25 | [step-25-ts-client-react.md](tiny-app-platform-v1/step-25-ts-client-react.md) | `@patrickschop/app-client-react` |
 | 26 | [step-26-angular-starter.md](tiny-app-platform-v1/step-26-angular-starter.md) | Angular starter + design system |
 | 27 | [step-27-react-starter.md](tiny-app-platform-v1/step-27-react-starter.md) | Vite React starter |
 | 28 | [step-28-final-verification.md](tiny-app-platform-v1/step-28-final-verification.md) | **Gate C:** both front-ends, one unchanged backend |
@@ -350,10 +356,30 @@ the repository, so supply real ids at run time through environment variables —
 - **Multi-tenancy.** No `UserId`/`TenantId`, no query filters. The per-app-database model
   sidesteps it. If an app later needs per-user data, the platform grows a
   `UserScopedEntity` convention â€” it does not get invented per app.
-  **Now planned** as a follow-on: [multi-tenancy-v1.md](multi-tenancy-v1.md).
+  Done in [multi-tenancy-v1.md](multi-tenancy-v1.md) (2026-10), validated by the Management app.
 - **Schema parameterisation** of the claim SQL. `[dbo].[BackgroundTasks]` stays hard-coded;
   it only matters if apps ever share one database, which this model rejects.
 - **Cleaning the ~35 AI-generated status docs** at the StockAnalysis repo root â€” that tree
   is read-only here.
 - **Rotating the leaked Cognitive Services key.** Flagged in Step 22, but the action is the
   operator's and happens in the StockAnalysis repo and the Azure portal.
+
+---
+
+## 10. Post-validation changes
+
+The Management app (multi-tenancy-v1) was the first real app on the platform. What it taught was
+folded back by [platform-update-v1.md](platform-update-v1.md) (release 0.3.0):
+
+| Area | Where it lives now |
+|---|---|
+| Command line (`--migrate`, `--register`, `--bootstrap-admin`) | `PlatformCommandLine`; exit code 3 = database temporarily unavailable, retried by `app-deploy.yaml` |
+| Multi-tenancy | `PS.AppPlatform.Tenancy`, `AddTenantDirectory<T>()`, docs/multi-tenancy.md |
+| Waiting for a paused database | `/api/health` `database` field (cached probe); `waitForDatabase`, `<ps-startup>`, `<StartupGate>` |
+| Free serverless database | `infra/app.bicep` `sqlFreeOffer`, `freeOfferAlertEmail`; docs/provisioning.md |
+| Design system | `@patrickschop/app-client/styles/platform.css` |
+| Shared UI | `ToastService`/`<ps-toast>`, `describeApiError` |
+| Error contract | `{ error, message? }`, `PlatformErrors`; docs/creating-an-app.md |
+| Fail-closed configuration | `AddValidatedOptions<T>()` |
+| Typed client tokens | `PlatformApi`, `PlatformAuth`, `getAccountClaims()` |
+| In-repo apps | `build/InRepoApp.targets` |

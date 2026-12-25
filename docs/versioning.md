@@ -51,3 +51,8 @@ The MSBuild targets file can validate version equality at build time:
 
 The GitHub Actions publish workflow enforces this by packing both projects in one action.
 
+## Release History
+
+### 0.3.0
+
+Changes the response body of task and database endpoints: `error` is now a stable code (see `PlatformErrors`), not a sentence. This is a breaking change to response bodies, allowed in a 0.x minor per this policy. Also adds database health probing, shared UI (toast, `describeApiError`), `AddValidatedOptions<T>()`, `AddTenantDirectory<T>()`, typed client tokens, `platform.css`, in-repo app targets, and a free-offer alert.

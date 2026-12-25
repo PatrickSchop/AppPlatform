@@ -13,7 +13,7 @@ role a condition of signing in, and do not treat the 403 page as reachable in a 
 ## Goal
 
 A ready-to-use Angular front-end: the existing `WebApp` **minus the stock domain**, keeping
-its design system, wired to `@PS/app-client-angular`, and with the MSAL sign-in the source
+its design system, wired to `@patrickschop/app-client-angular`, and with the MSAL sign-in the source
 app never had.
 
 ## Reference material (read-only)
@@ -39,7 +39,7 @@ cd C:\Dev\AppPlatform\starters
 npx @angular/cli@latest new angular --style=scss --routing --ssr=false --skip-git
 ```
 
-Then `npm i @PS/app-client @PS/app-client-angular @azure/msal-browser bootstrap`.
+Then `npm i @patrickschop/app-client @patrickschop/app-client-angular @azure/msal-browser bootstrap`.
 
 Keep `bootstrap` â€” the source design system is built on it (`_bootstrap-overrides.scss`) and
 discarding that means rewriting nine SCSS partials for no benefit.
