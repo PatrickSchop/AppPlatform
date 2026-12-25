@@ -13,103 +13,61 @@ import { InvitationPreviewResponse } from '../../services/models';
   imports: [CommonModule],
   template: `
     @if (loading()) {
-      <div class="loading">
-        <p>Loading invitation...</p>
+      <div class="centered-page">
+        <div class="card">
+          <p>Loading invitation...</p>
+        </div>
       </div>
     } @else if (error()) {
-      <div class="error-container">
-        <h2>Invitation Error</h2>
-        <p class="error-message">{{ error() }}</p>
-        <button (click)="goBack()" class="btn-primary">Go Back</button>
+      <div class="centered-page">
+        <div class="card">
+          <h2>Invitation Error</h2>
+          <p class="notice">{{ error() }}</p>
+          <button (click)="goBack()" class="btn-primary">Go Back</button>
+        </div>
       </div>
     } @else if (accepted()) {
-      <div class="success-container">
-        <h2>Invitation Accepted</h2>
-        <p>You now have access to the following applications:</p>
-        <ul>
-          @for (app of applications(); track app) {
-            <li>{{ app }}</li>
-          }
-        </ul>
-        <button (click)="goToApplications()" class="btn-primary">Go to Applications</button>
-      </div>
-    } @else if (preview()) {
-      <div class="preview-container">
-        <h2>Accept Invitation</h2>
-        <div class="preview-info">
-          <p><strong>For:</strong> {{ preview()?.displayName || 'User' }}</p>
-          <p><strong>Applications:</strong></p>
+      <div class="centered-page">
+        <div class="card">
+          <h2>Invitation Accepted</h2>
+          <p>You now have access to the following applications:</p>
           <ul>
-            @for (app of previewApps(); track app) {
+            @for (app of applications(); track app) {
               <li>{{ app }}</li>
             }
           </ul>
+          <button (click)="goToApplications()" class="btn-primary">Go to Applications</button>
         </div>
-        <button (click)="acceptInvitation()" class="btn-primary">Accept Invitation</button>
-        <button (click)="decline()" class="btn-secondary">Decline</button>
+      </div>
+    } @else if (preview()) {
+      <div class="centered-page">
+        <div class="card">
+          <h2>Accept Invitation</h2>
+          <div>
+            <p><strong>For:</strong> {{ preview()?.displayName || 'User' }}</p>
+            <p><strong>Applications:</strong></p>
+            <ul>
+              @for (app of previewApps(); track app) {
+                <li>{{ app }}</li>
+              }
+            </ul>
+          </div>
+          <div class="actions">
+            <button (click)="acceptInvitation()" class="btn-primary">Accept Invitation</button>
+            <button (click)="decline()" class="btn-secondary">Decline</button>
+          </div>
+        </div>
       </div>
     }
   `,
   styles: [`
-    .loading, .error-container, .success-container, .preview-container {
-      padding: 40px 20px;
-      text-align: center;
-      max-width: 600px;
-      margin: 0 auto;
+    h2 {
+      margin-top: 0;
     }
-
-    .error-message {
-      background: #fee;
-      border: 1px solid #fcc;
-      color: #c33;
-      padding: 12px;
-      border-radius: 4px;
-      margin: 20px 0;
-    }
-
-    .preview-info {
-      background: #f9fafb;
-      padding: 20px;
-      border-radius: 4px;
-      text-align: left;
-      margin: 20px 0;
-    }
-
-    .preview-info ul, .success-container ul {
-      margin: 12px 0;
-      padding-left: 20px;
-    }
-
-    .preview-info li, .success-container li {
-      margin: 8px 0;
-    }
-
-    .btn-primary {
-      padding: 10px 24px;
-      background-color: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      margin: 8px;
-    }
-
-    .btn-primary:hover {
-      background-color: #1d4ed8;
-    }
-
-    .btn-secondary {
-      padding: 10px 24px;
-      background-color: #6b7280;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      margin: 8px;
-    }
-
-    .btn-secondary:hover {
-      background-color: #4b5563;
+    .actions {
+      display: flex;
+      gap: var(--space-2);
+      margin-top: var(--space-4);
     }
   `]
 })

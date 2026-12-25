@@ -27,24 +27,21 @@ export interface BreadcrumbItem {
     .breadcrumb {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      color: #666;
-      margin-bottom: 20px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      font-size: 0.875rem;
     }
     a {
-      color: #3b82f6;
       text-decoration: none;
     }
     a:hover {
       text-decoration: underline;
     }
     .separator {
-      color: #ccc;
+      color: var(--color-text-muted);
     }
     .current {
-      color: #333;
-      font-weight: 500;
+      font-weight: 600;
     }
   `]
 })

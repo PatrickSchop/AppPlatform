@@ -1,14 +1,14 @@
-<div class="error-container">
-  <div class="error-content">
+<div class="centered-page">
+  <div class="card">
     <h1>Something went wrong</h1>
 
-    <div class="message">
+    <div class="notice">
       <p>The management portal could not complete your request.</p>
       @if (message) {
-        <p class="detail">{{ message }}</p>
+        <p class="notice-detail">{{ message }}</p>
       }
     </div>
 
-    <button class="retry-btn" (click)="retry()">Try again</button>
+    <button class="btn-primary" (click)="retry()">Try again</button>
   </div>
 </div>

@@ -1,17 +1,17 @@
-<div class="no-access-container">
-  <div class="no-access-content">
+<div class="centered-page">
+  <div class="card">
     <h1>No Access</h1>
-    <p class="account-info" *ngIf="accountName">Signed in as: <strong>{{ accountName }}</strong></p>
+    <p class="text-muted" *ngIf="accountName">Signed in as: <strong>{{ accountName }}</strong></p>
 
-    <div class="message" *ngIf="authError">
+    <div class="notice" *ngIf="authError">
       <p>Sign-in failed.</p>
       @if (notConsented) {
         <p>This account's organisation has not been given access to the management portal yet. Ask an administrator of that organisation to grant access, or sign in with a different account.</p>
       }
-      <p class="auth-error">{{ authError }}</p>
+      <p class="notice-detail">{{ authError }}</p>
     </div>
 
-    <div class="message" *ngIf="!authError">
+    <div class="notice notice-warning" *ngIf="!authError">
       <p>You are not authorized to access the management portal.</p>
       <p>Ask an administrator to invite you.</p>
     </div>
@@ -21,16 +21,18 @@
       <div class="info-item">
         <label>Object ID (OID):</label>
         <code *ngIf="oid" class="copyable" (click)="copyToClipboard(oid)">{{ oid }}</code>
-        <span *ngIf="!oid" class="placeholder">Loading...</span>
+        <span *ngIf="!oid" class="text-muted">Loading...</span>
       </div>
       <div class="info-item">
         <label>Tenant ID (TID):</label>
         <code *ngIf="tid" class="copyable" (click)="copyToClipboard(tid)">{{ tid }}</code>
-        <span *ngIf="!tid" class="placeholder">Loading...</span>
+        <span *ngIf="!tid" class="text-muted">Loading...</span>
       </div>
     </div>
 
-    <button class="sign-out-btn" (click)="switchAccount()">Sign in with a different account</button>
-    <button class="sign-out-btn secondary" (click)="signOut()">Sign Out</button>
+    <div class="actions">
+      <button class="btn-primary" (click)="switchAccount()">Sign in with a different account</button>
+      <button class="btn-secondary" (click)="signOut()">Sign Out</button>
+    </div>
   </div>
 </div>

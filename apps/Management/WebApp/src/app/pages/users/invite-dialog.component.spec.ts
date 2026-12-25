@@ -99,7 +99,7 @@ describe('InviteDialogComponent', () => {
 
     fixture.detectChanges();
 
-    const overlay = fixture.nativeElement.querySelector('.dialog-overlay');
+    const overlay = fixture.nativeElement.querySelector('.dialog-backdrop');
     overlay.click();
 
     expect(component.close.emit).toHaveBeenCalled();
@@ -111,9 +111,25 @@ describe('InviteDialogComponent', () => {
 
     fixture.detectChanges();
 
-    const content = fixture.nativeElement.querySelector('.dialog-content');
+    const content = fixture.nativeElement.querySelector('.dialog');
     content.click();
 
     expect(component.close.emit).not.toHaveBeenCalled();
+  });
+
+  it('closes on Escape', () => {
+    vi.spyOn(component.close, 'emit');
+    fixture.detectChanges();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect(component.close.emit).toHaveBeenCalledOnce();
+  });
+
+  it('moves the focus into the dialog', () => {
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[role="dialog"]'));
   });
 });
