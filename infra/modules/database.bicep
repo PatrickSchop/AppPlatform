@@ -40,3 +40,5 @@ resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
 }
 
 output databaseName string = database.name
+
+output databaseId string = database.id

@@ -1,5 +1,6 @@
 <ps-toast />
 
+@if (db.status() === 'ready') {
 <div class="app-container">
   <!-- Top bar -->
   <header class="top-bar">
@@ -36,3 +37,6 @@
     </main>
   </div>
 </div>
+} @else {
+  <ps-startup [message]="title + ' is starting up.'" />
+}

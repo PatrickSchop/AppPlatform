@@ -19,6 +19,9 @@ param sqlSkuName string = 'Basic'
 @description('Put the database on the Azure SQL free offer (serverless, auto-pauses; first connection after a pause takes up to a minute). Overrides sqlSkuName. Only effective when the database is created, not on an existing paid one.')
 param sqlFreeOffer bool = false
 
+@description('Email for an alert when the free offer allowance (vCore seconds) is nearly used up. Empty disables the alert. Only used with sqlFreeOffer.')
+param freeOfferAlertEmail string = ''
+
 @description('Custom domain, e.g. recipes.PS.nl. Empty skips domain binding.')
 param customDomain string = ''
 
@@ -43,6 +46,10 @@ var tenancySettings = empty(managementUrl) ? [] : [
   }
 ]
 
+// Only a serverless database pauses; only then does /api/health need to report whether it answers.
+// The probe is anonymous (see docs/security.md), so it stays off for provisioned databases.
+var databaseIsServerless = sqlFreeOffer || startsWith(sqlSkuName, 'GP_S_')
+
 // User-assigned managed identity for the app
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: 'id-${appName}'
@@ -62,6 +69,45 @@ module database 'modules/database.bicep' = {
     location: location
     sqlSkuName: sqlSkuName
     useFreeOffer: sqlFreeOffer
+  }
+}
+
+resource freeOfferActionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = if (sqlFreeOffer && !empty(freeOfferAlertEmail)) {
+  name: 'ag-${appName}-sqlfree'
+  location: 'global'
+  properties: {
+    groupShortName: 'sqlfree'
+    enabled: true
+    emailReceivers: [
+      { name: 'owner', emailAddress: freeOfferAlertEmail, useCommonAlertSchema: true }
+    ]
+  }
+}
+
+resource freeOfferAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (sqlFreeOffer && !empty(freeOfferAlertEmail)) {
+  name: 'alert-${appName}-sqlfree-low'
+  location: 'global'
+  properties: {
+    description: 'Less than 20% of the monthly free vCore seconds remain; when they run out the database pauses until next month.'
+    severity: 2
+    enabled: true
+    scopes: [ database.outputs.databaseId ]
+    evaluationFrequency: 'PT1H'
+    windowSize: 'PT1H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'freeRemaining'
+          metricName: 'free_amount_remaining'
+          operator: 'LessThan'
+          threshold: 20000
+          timeAggregation: 'Minimum'
+          criterionType: 'StaticThresholdCriterion'
+        }
+      ]
+    }
+    actions: [ { actionGroupId: freeOfferActionGroup.id } ]
   }
 }
 
@@ -154,9 +200,10 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
         }
         {
           // /api/health then reports whether the database answers, so a front-end can wait
-          // out the resume of a paused (serverless) database.
+          // out the resume of a paused (serverless) database. Probe is on only for serverless
+          // databases; the probe is anonymous, so provisioned databases don't expose it.
           name: 'health__checkDatabase'
-          value: 'true'
+          value: databaseIsServerless ? 'true' : 'false'
         }
         {
           name: 'staticContent__blob__uri'

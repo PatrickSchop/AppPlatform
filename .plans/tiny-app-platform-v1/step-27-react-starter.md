@@ -34,7 +34,7 @@ cd C:\Dev\AppPlatform\starters
 npm create vite@latest react -- --template react-ts
 cd react
 npm install
-npm i @PS/app-client @PS/app-client-react @azure/msal-browser react-router-dom
+npm i @patrickschop/app-client @patrickschop/app-client-react @azure/msal-browser react-router-dom
 ```
 
 ### 2. `main.tsx`
@@ -111,6 +111,16 @@ Add as the `Frontend=react` content for `dotnet new tinyapp` (Step 18), scaffold
 
 Getting started, the hooks in use, config resolution in dev vs deployed, and the explicit
 note that this starter was built with **zero backend changes**.
+
+### 10. Use the platform pieces from platform-update-v1
+
+- `<StartupGate>` around the routes (P1): the React `PlatformProvider` already has `fallback`,
+  and `<StartupGate>` wraps the routes so navigation waits for the database.
+- `@patrickschop/app-client/styles/platform.css` imported once in `main.tsx` (P3).
+- `describeApiError` for error text (P4).
+- `useApi()` and `useAuth()` returning `PlatformApi`/`PlatformAuth` with no casts (P9).
+- The document title comes from configuration (P10): `PlatformProvider` sets `document.title`
+  from `config.title` on initialization.
 
 ## Verification
 

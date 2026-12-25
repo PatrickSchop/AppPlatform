@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import { resetConfigCache } from '@patrickschop/app-client';
 import { PlatformProvider, usePlatform } from './index';
 
 const mockFetch = vi.fn(async () => ({
@@ -29,6 +30,32 @@ describe('PlatformProvider', () => {
     );
 
     expect(container.textContent).toContain('Loading...');
+  });
+
+  it('sets document.title from config title', async () => {
+    resetConfigCache();
+    const originalTitle = document.title;
+    const fetchWithTitle = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        api: { root: 'http://api.test' },
+        title: 'Test Title',
+      }),
+    }));
+    global.fetch = fetchWithTitle as any;
+
+    render(
+      <PlatformProvider fallback={<div>Loading...</div>}>
+        <div>Loaded</div>
+      </PlatformProvider>
+    );
+
+    await vi.waitFor(() => {
+      expect(document.title).toBe('Test Title');
+    });
+
+    document.title = originalTitle;
   });
 
   it('exports usePlatform hook', () => {

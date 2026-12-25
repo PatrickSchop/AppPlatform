@@ -39,6 +39,10 @@ export function resetPlatformClientForTests(): void {
 const initializeClient = async (configUrl?: string) => {
   clientPromise ??= createPlatformClient({ configUrl });
   client = await clientPromise;
+  // The configured app title names the browser tab; index.html's <title> is only the fallback.
+  if (client.config.title && typeof document !== 'undefined') {
+    document.title = client.config.title;
+  }
   announceReady(client);
   return client;
 };

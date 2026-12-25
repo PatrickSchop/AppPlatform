@@ -112,6 +112,18 @@ The deploy runs `dotnet run -- --migrate` to initialize or upgrade the database 
 
 A serverless database (the free offer) is paused when idle and can take up to a minute to resume. The first connection starts the resume and returns exit code 3. The workflow automatically retries exit code 3 eight times at 20-second intervals, allowing the database time to wake up. Exit code 1 fails the deploy immediately.
 
+## Free serverless database
+
+The Azure SQL free offer gives 100,000 vCore seconds and 32 GB a month at no cost. Enable it with `sqlFreeOffer=true` when deploying `infra/app.bicep`. It can only be chosen when the database is **created** — a paid database cannot be switched to it.
+
+**Pausing:** the database pauses after 60 minutes without connections. The first connection afterwards fails while it resumes, which takes up to a minute. The deploy workflow retries `--migrate` exit code 3, and the web app shows its startup screen (`<ps-startup>`) until `/api/health` reports `database: ok`.
+
+**When the allowance runs out** the database pauses until the next month (`freeLimitExhaustionBehavior: AutoPause`). Set `freeOfferAlertEmail` to be warned at 20% remaining.
+
+**Risk:** anyone can keep the database awake through the anonymous health endpoint or any endpoint that any Microsoft account can reach. The health probe is cached (one connection per 30 seconds at most), but an app that must not be stoppable this way should use a provisioned SKU. See [docs/security.md](security.md).
+
+The bicep sets `health__checkDatabase` only for serverless databases (the free offer or any `GP_S_*` SKU).
+
 ## Teardown
 
 To completely remove the app and reclaim resources:

@@ -3,6 +3,8 @@ export interface AppConfig {
   auth?: { tenantId?: string; clientId?: string; scopes?: string[] };
   /** Present when the app runs in Single or Multi tenancy mode. */
   tenancy?: { mode: 'None' | 'Single' | 'Multi'; header: string };
+  /** App title shown in the browser tab. Falls back to the HTML <title>. */
+  title?: string;
   [key: string]: unknown;
 }
 

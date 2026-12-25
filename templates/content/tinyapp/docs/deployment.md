@@ -97,6 +97,10 @@ This isolates you from breaking changes but requires manual updates to get impro
 
 The deploy automatically runs database migrations via `dotnet run -- --migrate` on the shared SQL server. The command returns different exit codes to signal whether the failure is transient and can be retried. Transient failures (like a paused serverless database resuming) return exit code 3; permanent failures (login, firewall, wrong database) return exit code 1 and fail the deploy immediately. The workflow retries exit code 3 up to eight times. For details see [Command-line exit codes](../../src/PS.AppPlatform/README.md#command-line-exit-codes) in the platform README.
 
+## Database options
+
+The default database is **Basic** (provisioned, never pauses). For zero idle cost, deploy with `sqlFreeOffer=true` to use the Azure SQL free serverless offer: a serverless database that auto-pauses after an hour and takes up to a minute to resume. It can only be chosen at creation. Set `freeOfferAlertEmail` to be warned when the monthly allowance runs low. See [provisioning](https://github.com/PatrickSchop/AppPlatform/blob/main/docs/provisioning.md) in the platform repository for details.
+
 ## Common Failures
 
 ### 401: Unauthorized restoring platform packages

@@ -136,6 +136,19 @@ Log exception details server-side, then return a generic code and optional fixed
 
 ---
 
+## Anonymous health endpoint and serverless databases
+
+The `GetHealth` endpoint (`/api/health`) is anonymous so that front-ends can poll it while a paused serverless database resumes. When `health__checkDatabase` is `true`, it opens a connection to verify the database answers.
+
+**Mitigations:**
+
+- The probe result is cached and uses single-flight concurrency: at most one actual connection every 30 seconds, regardless of how many requests arrive.
+- Bicep sets `health__checkDatabase` only for serverless databases (the free offer or any `GP_S_*` SKU). Provisioned databases never pause, so the probe is off for them.
+
+**Residual risk:** any caller (no authentication) can hit `/api/health` and thereby keep a serverless database awake, consuming the monthly free allowance. The cache limits the connection rate but does not prevent this entirely. Set `freeOfferAlertEmail` in `infra/app.bicep` to be warned at 20% remaining. An app that must not be stoppable this way should use a provisioned SKU.
+
+---
+
 ## Code Review Checklist for Security
 
 When reviewing code or PRs:

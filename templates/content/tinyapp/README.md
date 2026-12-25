@@ -203,6 +203,12 @@ The workflow does not run database migrations yet (see the `TODO (Step 21)` note
 `deploy.yaml`) — run `dotnet exec <TinyApp.dll> --migrate` against the deployed database manually after
 each schema change until that lands.
 
+The default database SKU is Basic (provisioned, always on). For a zero-idle-cost alternative,
+deploy with `sqlFreeOffer=true` to use the Azure SQL free serverless offer (auto-pauses after
+an hour, resumes in up to a minute). See
+[provisioning](https://github.com/PatrickSchop/AppPlatform/blob/main/docs/provisioning.md)
+in the platform repository.
+
 <!--#if (TenancyEnabled)-->
 ## Tenancy
 

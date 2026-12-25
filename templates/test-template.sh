@@ -118,6 +118,29 @@ absent "$work/none/WebApp"
 has "$app/.github/workflows/deploy.yaml" "frontend_path: WebApp"
 has "$app/.github/workflows/deploy.yaml" "deploy_frontend: true"
 lacks "$work/none/.github/workflows/deploy.yaml" "frontend_path"
+
+# Build the generated web app against the client libraries of this checkout, packed as tarballs,
+# the same way the NuGet packages come from a local feed.
+if command -v npm >/dev/null 2>&1; then
+  mkdir -p "$work/npm"
+  for pkg in app-client app-client-angular; do
+    if [ "$pkg" = app-client-angular ]; then dir="$repo/clients/$pkg/dist"; else dir="$repo/clients/$pkg"; fi
+    [ -d "$dir" ] || fail "build the client libraries first (missing $dir)"
+    (cd "$dir" && npm pack --pack-destination "$work/npm" >/dev/null) || fail "npm pack $pkg failed"
+  done
+  core_tgz="$(ls "$work"/npm/patrickschop-app-client-[0-9]*.tgz | head -1)"
+  ng_tgz="$(ls "$work"/npm/patrickschop-app-client-angular-*.tgz | head -1)"
+  (cd "$app/WebApp" \
+    && rm -f .npmrc \
+    && npm pkg set "dependencies.@patrickschop/app-client=file:$(native "$core_tgz")" "dependencies.@patrickschop/app-client-angular=file:$(native "$ng_tgz")" \
+    && npm install --no-audit --no-fund >"$work/npm-install.log" 2>&1 \
+    && npm run build >"$work/npm-build.log" 2>&1) \
+    || { tail -30 "$work/npm-install.log" "$work/npm-build.log" 2>/dev/null; fail "generated WebApp does not build"; }
+  exists "$app/WebApp/dist/WebApp/browser/index.html"
+else
+  echo "npm not found: skipping the WebApp build"
+fi
+
 echo "ok"
 
 echo "All tenancy variants and the Angular front-end are as expected."

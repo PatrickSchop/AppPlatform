@@ -147,6 +147,17 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # The generated Angular WebApp is built against the client libraries of this checkout, so
+      # they must be built first (test-template.sh packs them as tarballs).
+      - name: Build client libraries for the template test
+        run: |
+          npm ci --prefix clients
+          npm run build --prefix clients --workspace @patrickschop/app-client --workspace @patrickschop/app-client-angular
+
       # Generates the app once per --tenancy choice from this checkout, builds each against packages
       # packed from it, and checks which files and functions each variant has.
       - name: Test the tinyapp template

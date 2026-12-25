@@ -32,6 +32,10 @@ export function PlatformProvider({
     try {
       const platformClient = await createPlatformClient({ configUrl });
       setClient(platformClient);
+      // The configured app title names the browser tab; index.html's <title> is only the fallback.
+      if (platformClient.config.title && typeof document !== 'undefined') {
+        document.title = platformClient.config.title;
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err : new Error(String(err)));

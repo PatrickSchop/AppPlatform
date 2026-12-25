@@ -18,7 +18,7 @@ mkdir -p "$dest"
 tar -C "$src" --exclude=node_modules --exclude=dist --exclude=.angular --exclude=package-lock.json -cf - . | tar -C "$dest" -xf -
 
 sed -i -E "s#\"file:[^\"]*app-client\"#\"^$version\"#; s#\"file:[^\"]*app-client-angular/dist\"#\"^$version\"#" "$dest/package.json"
-sed -i "s/Angular Starter/TinyApp/" "$dest/public/configuration.json" "$dest/src/index.html"
+sed -i "s/Angular Starter/TinyApp/" "$dest/public/configuration.json"
 sed -i "s/const EXAMPLE_PATH = 'notes'/const EXAMPLE_PATH = 'items'/" "$dest/src/app/services/example.service.ts"
 printf '@patrickschop:registry=https://npm.pkg.github.com\n' > "$dest/.npmrc"
 echo "Synced $dest (platform packages ^$version)"

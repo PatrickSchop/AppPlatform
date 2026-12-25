@@ -58,4 +58,13 @@ describe('provideAppPlatform', () => {
 
     expect(TestBed.inject(TENANT_SESSION)).toBeInstanceOf(TenantSession);
   });
+
+  it('sets document.title when config has a title', async () => {
+    const originalTitle = document.title;
+    serve({ api: { root: '/api' }, title: 'My App' });
+    await init();
+
+    expect(document.title).toBe('My App');
+    document.title = originalTitle;
+  });
 });
