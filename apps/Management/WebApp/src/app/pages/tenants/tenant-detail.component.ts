@@ -5,7 +5,7 @@ import { AdminService } from '../../services/admin.service';
 import { TeamSummary } from '../../services/models';
 import { ToastService } from '@patrickschop/app-client-angular';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb.component';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 
 @Component({
   selector: 'app-tenant-detail',
@@ -91,7 +91,7 @@ export class TenantDetailComponent implements OnInit {
       const teams = await this.adminService.getTeams(this.appId, this.tenantId);
       this.teams.set(teams);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -106,7 +106,7 @@ export class TenantDetailComponent implements OnInit {
       this.toastService.show('Team created', 'info');
       await this.loadTeams();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -124,7 +124,7 @@ export class TenantDetailComponent implements OnInit {
       this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
       await this.loadTeams();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -141,7 +141,7 @@ export class TenantDetailComponent implements OnInit {
       this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
       await this.loadTeams();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 

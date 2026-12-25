@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { API_CLIENT } from '@patrickschop/app-client-angular';
-import type { ApiClient } from '@patrickschop/app-client';
 import {
   ApplicationSummary, ApplicationDetail, TenantSummary, TeamSummary,
   UserSummary, UserDetail, MemberSummary, InvitationCreatedResponse,
@@ -11,7 +10,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
-  private api = inject(API_CLIENT) as unknown as ApiClient;
+  private api = inject(API_CLIENT);
 
   // Applications
   getApplications(): Promise<ApplicationSummary[]> {

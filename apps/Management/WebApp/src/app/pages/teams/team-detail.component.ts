@@ -6,7 +6,7 @@ import { AdminService } from '../../services/admin.service';
 import { MemberSummary, RoleSummary, UserSummary } from '../../services/models';
 import { ToastService } from '@patrickschop/app-client-angular';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb.component';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 
 @Component({
   selector: 'app-team-detail',
@@ -151,7 +151,7 @@ export class TeamDetailComponent implements OnInit {
       this.roles.set(app.roles.filter(r => !r.isDeprecated));
       this.users.set(users);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -179,7 +179,7 @@ export class TeamDetailComponent implements OnInit {
       this.toastService.show('Member added', 'info');
       await this.loadData();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -210,7 +210,7 @@ export class TeamDetailComponent implements OnInit {
     } catch (error) {
       // The browser has already flipped the checkbox. Put it back, then show what the server holds.
       input.checked = !checked;
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     } finally {
       this.savingMemberId.set('');
     }
@@ -224,7 +224,7 @@ export class TeamDetailComponent implements OnInit {
         this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
         await this.loadData();
       } catch (error) {
-        this.toastService.show(getErrorMessage(error), 'error');
+        this.toastService.show(describeError(error), 'error');
       }
     }
   }

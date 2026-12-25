@@ -21,12 +21,12 @@
       <div class="info-item">
         <label>Object ID (OID):</label>
         <code *ngIf="oid" class="copyable" (click)="copyToClipboard(oid)">{{ oid }}</code>
-        <span *ngIf="!oid" class="text-muted">Loading...</span>
+        <span *ngIf="!oid" class="text-muted">Not available</span>
       </div>
       <div class="info-item">
         <label>Tenant ID (TID):</label>
         <code *ngIf="tid" class="copyable" (click)="copyToClipboard(tid)">{{ tid }}</code>
-        <span *ngIf="!tid" class="text-muted">Loading...</span>
+        <span *ngIf="!tid" class="text-muted">Not available</span>
       </div>
     </div>
 

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ToastService } from '@patrickschop/app-client-angular';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 import { AUTH_CLIENT } from '@patrickschop/app-client-angular';
 import { InvitationPreviewResponse } from '../../services/models';
 
@@ -141,21 +141,8 @@ export class AcceptInviteComponent implements OnInit {
     }
   }
 
-  private handleError(error: any): void {
-    let message = getErrorMessage(error);
-
-    if (error?.status === 410) {
-      message = 'This invitation has expired or has already been used';
-    } else if (error?.status === 409) {
-      const code = error?.body?.error;
-      if (code === 'identity_already_registered') {
-        message = 'Your identity is already registered in the system';
-      } else if (code === 'already_bound') {
-        message = 'This user account is already linked to an identity';
-      }
-    }
-
-    this.error.set(message);
+  private handleError(error: unknown): void {
+    this.error.set(describeError(error));
   }
 
   decline(): void {

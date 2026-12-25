@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ToastService } from '@patrickschop/app-client-angular';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 import { ApplicationSummary, RoleSummary, TeamSummary, TenantSummary, UserSummary } from '../../services/models';
 import { InviteDialogComponent } from './invite-dialog.component';
 
@@ -224,7 +224,7 @@ export class UserListComponent implements OnInit {
         await Promise.all([this.loadUsers(), this.loadCreateContext()]);
       }
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -244,7 +244,7 @@ export class UserListComponent implements OnInit {
       this.tenants.set(tenants);
       await this.onTenantChange(tenants[0]?.id ?? '');
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -258,7 +258,7 @@ export class UserListComponent implements OnInit {
       this.teams.set(teams);
       this.selectedTeamId.set((teams.find(t => t.isDefault) ?? teams[0])?.id ?? '');
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -273,7 +273,7 @@ export class UserListComponent implements OnInit {
       const users = await this.adminService.getUsers(this.selectedAppId());
       this.users.set(users);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -294,7 +294,7 @@ export class UserListComponent implements OnInit {
       this.showInviteDialog.set(true);
       await this.loadUsers();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     } finally {
       this.creating.set(false);
     }

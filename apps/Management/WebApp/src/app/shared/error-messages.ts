@@ -1,48 +1,31 @@
-export interface ApiError {
-  error?: string;
-  code?: string;
-}
+import { describeApiError } from '@patrickschop/app-client';
 
-const errorCodeMap: Record<string, string> = {
-  last_admin: 'This would leave no administrator',
+/** Text per error code. The codes are defined in apps/Management/Api/ManagementErrors.cs. */
+export const managementMessages: Record<string, string> = {
+  not_found: 'This item was not found. It may have been deleted.',
+  invalid_app_id: 'The address of this page is not valid.',
+  invalid_ids: 'The address of this page is not valid.',
+  actor_not_registered: 'Your account is not registered in the management app.',
   cannot_disable_management: 'The management application cannot be disabled',
   role_not_deprecated: 'Only deprecated roles can be deleted',
   role_in_use: 'This role is still assigned to members',
   single_tenant_app: 'Single-tenant applications cannot have additional tenants',
   last_tenant: 'An application must keep at least one tenant',
-  default_team: 'The Default team cannot be deleted or renamed'
+  default_team: 'The Default team cannot be deleted or renamed',
+  last_admin: 'This would leave no administrator',
+  team_not_found: 'The selected team no longer exists',
+  team_not_in_application: 'The selected team does not belong to this application',
+  team_required: 'Select a team',
+  invalid_roles: 'One of the selected roles is not available in this application',
+  deprecated_role: 'A deprecated role cannot be assigned',
+  cross_app_role: 'A role of another application cannot be assigned',
+  invitation_expired: 'This invitation has expired. Ask an administrator for a new link.',
+  invitation_used: 'This invitation has already been used',
+  already_bound: 'This user account is already linked to an identity',
+  identity_already_registered: 'Your identity is already registered in the system',
 };
 
-/** A short, user-facing description of a failed lookup, for the error page. */
-export function describeFailure(error: unknown): string {
-  const err = error as any;
-  const detail = typeof err?.body?.error === 'string' ? ` (${err.body.error})` : '';
-  if (err?.status) {
-    return `The management API returned HTTP ${err.status}${detail}.`;
-  }
-  return err?.message || 'The management API could not be reached.';
-}
-
-export function getErrorMessage(error: unknown): string {
-  if (!error) return 'An error occurred';
-
-  if (typeof error === 'object') {
-    const err = error as any;
-    // ApiError keeps the server's JSON body in `body`: { error: '<code>' }.
-    const code = err.body?.error || err.body?.code || err.error?.code || err.code;
-    if (code && errorCodeMap[code]) {
-      return errorCodeMap[code];
-    }
-    if (typeof err.body?.error === 'string') {
-      return err.body.error;
-    }
-    if (err.error?.error) {
-      return err.error.error;
-    }
-    if (err.message) {
-      return err.message;
-    }
-  }
-
-  return String(error);
+/** One sentence for the user about a failed API call. */
+export function describeError(error: unknown): string {
+  return describeApiError(error, { codeMessages: managementMessages, apiName: 'The management API' });
 }

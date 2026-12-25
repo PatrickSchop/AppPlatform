@@ -78,7 +78,7 @@ describe('adminGuard', () => {
   });
 
   it('sends a lookup failure to the error page, not to /no-access', async () => {
-    const failure = Object.assign(new Error('API error 500'), { status: 500 });
+    const failure = Object.assign(new Error('API error 500'), { status: 500, body: null });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { session: tenant } = session(failure);
 

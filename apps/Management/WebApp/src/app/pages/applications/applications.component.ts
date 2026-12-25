@@ -4,7 +4,7 @@ import { Router, RouterModule } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ApplicationSummary } from '../../services/models';
 import { ToastService } from '@patrickschop/app-client-angular';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 
 @Component({
   selector: 'app-applications',
@@ -66,7 +66,7 @@ export class ApplicationListComponent implements OnInit {
       const apps = await this.adminService.getApplications();
       this.applications.set(apps);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 

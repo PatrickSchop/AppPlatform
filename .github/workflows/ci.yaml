@@ -116,11 +116,11 @@ jobs:
         working-directory: apps/Management/WebApp
         run: npm run build
 
-      - name: No type escapes in the client libraries, starter and template
+      - name: No type escapes in the client libraries, starter, template and Management
         run: |
           hits=$(grep -rnE "@ts-ignore|@ts-expect-error|as unknown as|as any\b" \
             clients/app-client/src clients/app-client-angular/src/lib clients/app-client-react/src \
-            starters/angular/src templates/content/tinyapp/WebApp/src \
+            starters/angular/src templates/content/tinyapp/WebApp/src apps/Management/WebApp/src \
             --include=*.ts --include=*.tsx \
             | grep -vE "\.(spec|test)\.tsx?:|/testing\.ts:" || true)
           if [ -n "$hits" ]; then echo "$hits"; echo "Type escapes found (see above)."; exit 1; fi

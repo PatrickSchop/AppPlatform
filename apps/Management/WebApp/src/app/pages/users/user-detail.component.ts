@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ToastService } from '@patrickschop/app-client-angular';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 import { UserDetail, InvitationSummary } from '../../services/models';
 import { InviteDialogComponent } from './invite-dialog.component';
 
@@ -150,7 +150,7 @@ export class UserDetailComponent implements OnInit {
       this.editDisplayName.set(user.displayName);
       this.editEmail.set(user.email || '');
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -159,7 +159,7 @@ export class UserDetailComponent implements OnInit {
       const invitations = await this.adminService.getInvitations(this.userId);
       this.invitations.set(invitations);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -175,7 +175,7 @@ export class UserDetailComponent implements OnInit {
       this.toastService.show('Profile updated successfully', 'info');
       await this.loadUser();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -187,7 +187,7 @@ export class UserDetailComponent implements OnInit {
       this.showInviteDialog.set(true);
       await this.loadInvitations();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 

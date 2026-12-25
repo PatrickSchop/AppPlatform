@@ -7,7 +7,7 @@ import { ApplicationDetail, RoleSummary, TenantSummary } from '../../services/mo
 import { ToastService } from '@patrickschop/app-client-angular';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb.component';
-import { getErrorMessage } from '../../shared/error-messages';
+import { describeError } from '../../shared/error-messages';
 
 @Component({
   selector: 'app-application-detail',
@@ -186,7 +186,7 @@ export class ApplicationDetailComponent implements OnInit {
       ]);
       await this.loadTenants();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -195,7 +195,7 @@ export class ApplicationDetailComponent implements OnInit {
       const tenants = await this.adminService.getTenants(this.appId);
       this.tenants.set(tenants);
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -208,7 +208,7 @@ export class ApplicationDetailComponent implements OnInit {
       this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
       await this.loadApplication();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -225,7 +225,7 @@ export class ApplicationDetailComponent implements OnInit {
       this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
       await this.loadApplication();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -240,7 +240,7 @@ export class ApplicationDetailComponent implements OnInit {
       this.toastService.show('Tenant created', 'info');
       await this.loadTenants();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 
@@ -258,7 +258,7 @@ export class ApplicationDetailComponent implements OnInit {
       this.toastService.show('Changes can take up to 5 minutes to reach running apps', 'info');
       await this.loadTenants();
     } catch (error) {
-      this.toastService.show(getErrorMessage(error), 'error');
+      this.toastService.show(describeError(error), 'error');
     }
   }
 

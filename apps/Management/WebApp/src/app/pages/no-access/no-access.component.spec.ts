@@ -11,7 +11,8 @@ describe('NoAccessComponent', () => {
     auth = {
       getAccount: () => ({ username: 'q@example.com', name: 'Q' }),
       getError: () => error,
-      getAccessToken: () => Promise.resolve(null),
+      getAccountClaims: () => ({ oid: 'claims-oid', tid: 'claims-tid' }),
+      getAccessToken: vi.fn(),
       switchAccount: vi.fn(),
       signOut: vi.fn()
     };
@@ -45,5 +46,13 @@ describe('NoAccessComponent', () => {
     await create(null);
 
     expect(fixture.nativeElement.textContent).not.toContain('Sign-in failed');
+  });
+
+  it('shows the ids from the account claims and never touches the access token', async () => {
+    await create(null);
+
+    const codes = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('code')).map(c => c.textContent);
+    expect(codes).toEqual(['claims-oid', 'claims-tid']);
+    expect(auth.getAccessToken).not.toHaveBeenCalled();
   });
 });

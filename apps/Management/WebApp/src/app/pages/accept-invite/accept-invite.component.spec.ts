@@ -55,7 +55,7 @@ describe('AcceptInviteComponent', () => {
 
   it('should map 410 status to expiration message', async () => {
     signedIn();
-    vi.spyOn(adminService, 'previewInvitation').mockRejectedValue({ status: 410, body: { } });
+    vi.spyOn(adminService, 'previewInvitation').mockRejectedValue({ status: 410, body: { error: 'invitation_expired' } });
 
     await component.ngOnInit();
     fixture.detectChanges();
