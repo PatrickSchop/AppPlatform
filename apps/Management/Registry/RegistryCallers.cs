@@ -4,15 +4,6 @@ using PS.AppPlatform.Auth;
 
 namespace PS.Management.Registry;
 
-public sealed class RegistryOptions
-{
-    public const string SectionName = "registry";
-    public string TrustedTenantId { get; set; } = "";
-    public string[] TrustedDeployers { get; set; } = [];
-    public string PublicBaseUrl { get; set; } = "";
-    public int InvitationLifetimeMinutes { get; set; } = 10080; // 7 days
-}
-
 public static class RegistryCallers
 {
     /// <summary>Returns null if authorized, or an error string for 403.</summary>
