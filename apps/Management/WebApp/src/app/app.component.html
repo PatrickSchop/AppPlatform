@@ -1,19 +1,14 @@
-<app-toast></app-toast>
+<ps-toast />
 
-@if (!databaseAvailable()) {
-  <div class="startup" role="status">
-    <div class="startup-spinner"></div>
-    <p class="startup-message">The Management service is starting up.</p>
-  </div>
-} @else {
+@if (db.status() === 'ready') {
 <div class="app-container">
   <!-- Top bar -->
   <header class="top-bar">
     <div class="top-bar-content">
-      <h1>Management Portal</h1>
+      <h1>{{ title }}</h1>
       <div class="top-bar-right">
         <ps-tenant-switcher />
-        <span class="account-name">{{ accountName }}</span>
+        <span class="account-name">{{ accountName() }}</span>
         <button class="sign-out-btn" (click)="signOut()">Sign Out</button>
       </div>
     </div>
@@ -35,4 +30,6 @@
     </main>
   </div>
 </div>
+} @else {
+  <ps-startup message="The Management service is starting up." />
 }

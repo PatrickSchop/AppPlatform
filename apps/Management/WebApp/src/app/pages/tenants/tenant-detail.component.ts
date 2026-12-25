@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { TeamSummary } from '../../services/models';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb.component';
 import { getErrorMessage } from '../../shared/error-messages';
 

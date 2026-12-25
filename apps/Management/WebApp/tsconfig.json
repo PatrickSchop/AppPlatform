@@ -15,7 +15,8 @@
     "importHelpers": true,
     "target": "ES2022",
     "module": "preserve",
-    "forceConsistentCasingInFileNames": false
+    "forceConsistentCasingInFileNames": false,
+    "preserveSymlinks": true
   },
   "angularCompilerOptions": {
     "enableI18nLegacyMessageIdFormat": false,

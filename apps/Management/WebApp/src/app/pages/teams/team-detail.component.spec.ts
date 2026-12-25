@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TeamDetailComponent } from './team-detail.component';
 import { AdminService } from '../../services/admin.service';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { ActivatedRoute } from '@angular/router';
 import { API_CLIENT } from '@patrickschop/app-client-angular';
 import type { MemberSummary, RoleSummary } from '../../services/models';

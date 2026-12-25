@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { getErrorMessage } from '../../shared/error-messages';
 import { ApplicationSummary, RoleSummary, TeamSummary, TenantSummary, UserSummary } from '../../services/models';
 import { InviteDialogComponent } from './invite-dialog.component';

@@ -7,9 +7,9 @@ import { routes } from './app.routes';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    // AppComponent starts navigation once the database answers (it may be paused; see DatabaseAvailabilityService).
+    // The first navigation waits for the database (DatabaseStatusService): the route guards query it, and a serverless database may be resuming from a pause.
     provideRouter(routes, withDisabledInitialNavigation()),
-    provideHttpClient(withInterceptors([platformAuthInterceptor as any])),
+    provideHttpClient(withInterceptors([platformAuthInterceptor])),
     provideAppPlatform(),
     provideTenancy(),
   ],

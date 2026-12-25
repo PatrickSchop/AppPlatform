@@ -3,7 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AcceptInviteComponent } from './accept-invite.component';
 import { AdminService } from '../../services/admin.service';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { AUTH_CLIENT, API_CLIENT } from '@patrickschop/app-client-angular';
 
 describe('AcceptInviteComponent', () => {

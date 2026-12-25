@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
 import { ApplicationDetail, RoleSummary, TenantSummary } from '../../services/models';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog.component';
 import { BreadcrumbComponent, BreadcrumbItem } from '../../shared/breadcrumb.component';
 import { getErrorMessage } from '../../shared/error-messages';

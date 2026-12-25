@@ -2,7 +2,7 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AdminService } from '../../services/admin.service';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 import { getErrorMessage } from '../../shared/error-messages';
 import { AUTH_CLIENT } from '@patrickschop/app-client-angular';
 import { InvitationPreviewResponse } from '../../services/models';

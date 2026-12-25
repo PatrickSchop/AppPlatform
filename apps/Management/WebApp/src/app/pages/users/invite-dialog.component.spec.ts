@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { InviteDialogComponent } from './invite-dialog.component';
-import { ToastService } from '../../shared/toast.service';
+import { ToastService } from '@patrickschop/app-client-angular';
 
 describe('InviteDialogComponent', () => {
   let component: InviteDialogComponent;

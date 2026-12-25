@@ -1,42 +1,88 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { describe, it, expect, vi } from 'vitest';
+import {
+  API_CLIENT, APP_CONFIG, AUTH_CLIENT, DATABASE_WAIT_OPTIONS, DatabaseStatusService,
+} from '@patrickschop/app-client-angular';
 import { AppComponent } from './app';
-import { API_CLIENT, AUTH_CLIENT } from '@patrickschop/app-client-angular';
 
-async function createApp(get: (path: string) => Promise<unknown>) {
-  await TestBed.configureTestingModule({
+function setup(get: (path: string) => Promise<unknown>, config: Record<string, unknown> = { title: 'Test title' }) {
+  const signOut = vi.fn();
+  TestBed.configureTestingModule({
     imports: [AppComponent],
     providers: [
       provideRouter([]),
-      { provide: AUTH_CLIENT, useValue: { getAccount: () => ({ name: 'P' }), signOut: vi.fn() } },
-      { provide: API_CLIENT, useValue: { get } }
-    ]
-  }).compileComponents();
-
+      { provide: APP_CONFIG, useValue: config },
+      { provide: AUTH_CLIENT, useValue: { getAccount: () => ({ name: 'P' }), signOut } },
+      { provide: API_CLIENT, useValue: { get } },
+      { provide: DATABASE_WAIT_OPTIONS, useValue: { delaysMs: [1], timeoutMs: 20 } },
+    ],
+  });
+  const initialNavigation = vi.spyOn(TestBed.inject(Router), 'initialNavigation').mockImplementation(() => {});
   const fixture = TestBed.createComponent(AppComponent);
   fixture.detectChanges();
-  return fixture;
+  const element = fixture.nativeElement as HTMLElement;
+  const settled = async () => {
+    await TestBed.inject(DatabaseStatusService).start();
+    fixture.detectChanges();
+  };
+  return { element, fixture, initialNavigation, settled, signOut };
 }
 
-describe('AppComponent', () => {
-  it('renders the sidebar entries as real links once the database answers', async () => {
-    const fixture = await createApp(async () => ({ status: 'ok', database: 'ok' }));
-    await fixture.whenStable();
-    fixture.detectChanges();
+const health = (database: string) => async () => ({ status: 'ok', database });
 
-    const hrefs = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('.nav-link'))
-      .map(a => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/applications', '/users']);
+describe('AppComponent', () => {
+  it('shows the shell and navigates once when the database answers', async () => {
+    const { element, initialNavigation, settled } = setup(health('ok'));
+    await settled();
+
+    const links = Array.from(element.querySelectorAll('.nav-link')).map(a => a.getAttribute('href'));
+    expect(links).toEqual(['/applications', '/users']);
+    expect(element.querySelector('.ps-startup')).toBeNull();
+    expect(initialNavigation).toHaveBeenCalledOnce();
   });
 
-  it('shows the startup message, not the portal, while the database is resuming', async () => {
-    const fixture = await createApp(async () => ({ status: 'ok', database: 'unavailable' }));
-    // Not whenStable(): the retry timer keeps the zone busy for as long as the database is down.
-    await new Promise(resolve => setTimeout(resolve, 50));
-    fixture.detectChanges();
+  it('shows the startup screen, not the shell, while the database is resuming', () => {
+    const { element, initialNavigation } = setup(health('unavailable'));
 
-    expect(fixture.nativeElement.querySelector('.startup')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('.nav-link')).toBeNull();
+    expect(element.querySelector('.ps-startup')!.textContent).toContain('The Management service is starting up.');
+    expect(element.querySelector('.nav-link')).toBeNull();
+    expect(initialNavigation).not.toHaveBeenCalled();
+  });
+
+  it('offers to try again when the database stays away, and then opens the shell', async () => {
+    let database = 'unavailable';
+    const { element, fixture, initialNavigation, settled } = setup(async () => ({ status: 'ok', database }));
+    await settled();
+    const retry = element.querySelector<HTMLButtonElement>('.ps-startup-retry')!;
+    expect(retry.textContent).toContain('Try again');
+
+    database = 'ok';
+    retry.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element.querySelector('.nav-link')).not.toBeNull();
+    });
+    expect(initialNavigation).toHaveBeenCalledOnce();
+  });
+
+  it('takes the header title from the configuration', async () => {
+    const configured = setup(health('ok'));
+    await configured.settled();
+    expect(configured.element.querySelector('h1')!.textContent).toBe('Test title');
+
+    TestBed.resetTestingModule();
+    const fallback = setup(health('ok'), {});
+    await fallback.settled();
+    expect(fallback.element.querySelector('h1')!.textContent).toBe('Management');
+  });
+
+  it('shows the account and signs out', async () => {
+    const { element, settled, signOut } = setup(health('ok'));
+    await settled();
+
+    expect(element.querySelector('.account-name')!.textContent).toBe('P');
+    element.querySelector<HTMLButtonElement>('.sign-out-btn')!.click();
+    expect(signOut).toHaveBeenCalled();
   });
 });
