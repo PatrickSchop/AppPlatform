@@ -23,16 +23,15 @@ import { InviteDialogComponent } from './invite-dialog.component';
 
     @if (activeTab() === 'profile') {
       <div class="tab-content">
-        <div class="form-group">
-          <label>Display Name</label>
-          <input [(ngModel)]="editDisplayName" type="text" />
-          <button (click)="saveProfile()" class="btn-primary">Save</button>
+        <div class="form-field">
+          <label for="user-name">Display Name</label>
+          <input id="user-name" [(ngModel)]="editDisplayName" type="text" />
         </div>
-        <div class="form-group">
-          <label>Email</label>
-          <input [(ngModel)]="editEmail" type="text" />
-          <button (click)="saveProfile()" class="btn-primary">Save</button>
+        <div class="form-field">
+          <label for="user-email">Email</label>
+          <input id="user-email" [(ngModel)]="editEmail" type="text" />
         </div>
+        <button (click)="saveProfile()" class="btn-primary">Save</button>
       </div>
     }
 
@@ -68,19 +67,19 @@ import { InviteDialogComponent } from './invite-dialog.component';
     @if (activeTab() === 'invitations') {
       <div class="tab-content">
         @if (user()?.status === 'invited') {
-          <p class="form-help">
+          <p class="form-help text-muted">
             This user has not accepted their invitation yet. If the link was lost or has expired, create a new one.
             The previous link stops working.
           </p>
           <button (click)="createInvite()" class="btn-primary">Create new invite link</button>
         } @else {
-          <p class="form-help">This user has accepted their invitation.</p>
+          <p class="form-help text-muted">This user has accepted their invitation.</p>
         }
 
         @if (!invitations() || invitations().length === 0) {
-          <p style="margin-top: 20px;">No invitations.</p>
+          <p>No invitations.</p>
         } @else {
-          <table style="margin-top: 20px;">
+          <table>
             <thead>
               <tr>
                 <th>Expires</th>
@@ -108,82 +107,11 @@ import { InviteDialogComponent } from './invite-dialog.component';
     }
   `,
   styles: [`
-    .tabs {
-      display: flex;
-      gap: 12px;
-      margin: 20px 0;
-      border-bottom: 1px solid #e5e7eb;
+    .form-field {
+      max-width: 25rem;
     }
-
-    .tabs button {
-      padding: 10px 16px;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      color: #6b7280;
-    }
-
-    .tabs button.active {
-      border-bottom-color: #2563eb;
-      color: #2563eb;
-    }
-
-    .tab-content {
-      padding: 20px 0;
-    }
-
-    .form-group {
-      margin-bottom: 20px;
-    }
-
-    .form-group label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: 500;
-    }
-
-    .form-group input {
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      width: 300px;
-    }
-
-    .btn-primary {
-      padding: 8px 16px;
-      background-color: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      margin-left: 8px;
-    }
-
     table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-      margin-top: 20px;
-    }
-
-    thead {
-      background-color: #f3f4f6;
-    }
-
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 8px;
-      background-color: #e5e7eb;
-      border-radius: 4px;
-      font-size: 12px;
-      color: #333;
+      margin-top: var(--space-3);
     }
   `]
 })

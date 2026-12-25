@@ -5,7 +5,7 @@
   --text-primary: var(--color-text);
   --text-secondary: var(--color-text-muted);
   --bg-light: var(--color-surface);
-  --bg-white: var(--color-bg);
+  --bg-base: var(--color-bg);
 }
 
 .app-container {
@@ -16,7 +16,7 @@
 }
 
 .top-bar {
-  background-color: var(--bg-white);
+  background-color: var(--bg-base);
   border-bottom: 1px solid var(--border-color);
   padding: 0 1.5rem;
   height: 64px;
@@ -72,7 +72,7 @@
 
 .sidebar {
   width: 240px;
-  background-color: var(--bg-white);
+  background-color: var(--bg-base);
   border-right: 1px solid var(--border-color);
   overflow-y: auto;
   padding: 1rem 0;

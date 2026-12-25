@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../shared/error-messages';
   imports: [CommonModule, RouterModule],
   template: `
     <h2>Applications</h2>
-    <div class="applications-table">
+    <div>
       @if (applications().length === 0) {
         <p>No applications found.</p>
       } @else {
@@ -37,7 +37,7 @@ import { getErrorMessage } from '../../shared/error-messages';
                 <td>{{ app.tenantCount }}</td>
                 <td>{{ app.userCount }}</td>
                 <td>
-                  <span class="badge" [class.badge-enabled]="!app.isDisabled">{{ app.isDisabled ? 'Disabled' : 'Enabled' }}</span>
+                  <span class="badge" [class.badge-success]="!app.isDisabled" [class.badge-muted]="app.isDisabled">{{ app.isDisabled ? 'Disabled' : 'Enabled' }}</span>
                 </td>
               </tr>
             }
@@ -47,44 +47,10 @@ import { getErrorMessage } from '../../shared/error-messages';
     </div>
   `,
   styles: [`
-    .applications-table {
-      margin-top: 20px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-    }
-    thead {
-      background-color: #f3f4f6;
-    }
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .clickable {
-      cursor: pointer;
-    }
-    .clickable:hover {
-      background-color: #f9fafb;
-    }
-    .badge {
-      display: inline-block;
-      padding: 4px 8px;
-      background-color: #e5e7eb;
-      border-radius: 4px;
-      font-size: 12px;
-      color: #333;
-    }
-    .badge-enabled {
-      background-color: #dcfce7;
-      color: #166534;
-    }
     .key {
       display: block;
-      font-size: 12px;
-      color: #9ca3af;
+      font-size: 0.75rem;
+      color: var(--color-text-muted);
     }
   `]
 })

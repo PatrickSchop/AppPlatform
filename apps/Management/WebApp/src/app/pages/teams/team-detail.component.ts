@@ -16,18 +16,18 @@ import { getErrorMessage } from '../../shared/error-messages';
     <app-breadcrumb [items]="breadcrumbs()" />
     <h1>Team Members</h1>
 
-    <div class="add-member">
+    <div class="card">
       <h3>Add Member</h3>
-      <div class="form-group">
-        <label>User</label>
-        <select [(ngModel)]="newMemberId">
+      <div class="form-field">
+        <label for="member-user">User</label>
+        <select id="member-user" [(ngModel)]="newMemberId">
           <option value="">Select a user…</option>
           @for (user of availableUsers(); track user.id) {
             <option [value]="user.id">{{ user.displayName }}</option>
           }
         </select>
         @if (availableUsers().length === 0) {
-          <p class="hint">Everyone who has a place in this application is already in this team. New people are added from <a routerLink="/users">Users</a> (create a user), which also gives you their invitation link.</p>
+          <p class="hint text-muted">Everyone who has a place in this application is already in this team. New people are added from <a routerLink="/users">Users</a> (create a user), which also gives you their invitation link.</p>
         }
       </div>
       <div class="roles-checkboxes">
@@ -42,7 +42,7 @@ import { getErrorMessage } from '../../shared/error-messages';
       <button (click)="onAddMember()" [disabled]="!newMemberId" class="btn-primary">Add Member</button>
     </div>
 
-    <div class="members-table" style="margin-top: 40px;">
+    <div class="members-table">
       <h3>Members</h3>
       @if (members().length === 0) {
         <p>No members found.</p>
@@ -80,81 +80,29 @@ import { getErrorMessage } from '../../shared/error-messages';
     </div>
   `,
   styles: [`
-    .hint {
-      margin: 8px 0 0;
-      font-size: 14px;
-      color: #6b7280;
-    }
-    .add-member {
-      background: white;
-      padding: 16px;
-      border-radius: 8px;
-      border: 1px solid #e5e7eb;
-    }
     h3 {
       margin-top: 0;
     }
-    .form-group {
-      margin-bottom: 16px;
+    .form-field {
+      max-width: 32rem;
     }
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: 500;
-    }
-    input[type="text"] {
-      width: 100%;
-      max-width: 300px;
-      padding: 8px;
-      border: 1px solid #d1d5db;
-      border-radius: 4px;
+    .hint {
+      margin: var(--space-2) 0 0;
+      font-size: 0.875rem;
     }
     .roles-checkboxes {
-      margin-bottom: 16px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
     }
     .roles-checkboxes label {
       display: flex;
       align-items: center;
-      margin-bottom: 0;
+      gap: var(--space-2);
     }
-    .roles-checkboxes input {
-      margin-right: 8px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-      margin-top: 16px;
-    }
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .btn-primary, .btn-danger {
-      padding: 8px 16px;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background-color: #3b82f6;
-      color: white;
-    }
-    .btn-primary:disabled {
-      background-color: #d1d5db;
-      cursor: not-allowed;
-    }
-    .btn-danger {
-      background-color: #ef4444;
-      color: white;
-    }
-    .btn-sm {
-      padding: 4px 8px;
-      font-size: 12px;
+    .members-table {
+      margin-top: var(--space-4);
     }
   `]
 })

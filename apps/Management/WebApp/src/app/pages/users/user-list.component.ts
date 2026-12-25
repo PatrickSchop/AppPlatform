@@ -31,17 +31,17 @@ import { InviteDialogComponent } from './invite-dialog.component';
 
         <div class="filters">
           <button
-            [class.active]="statusFilter() === 'all'"
+            [class]="statusFilter() === 'all' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'"
             (click)="statusFilter.set('all')">
             All
           </button>
           <button
-            [class.active]="statusFilter() === 'active'"
+            [class]="statusFilter() === 'active' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'"
             (click)="statusFilter.set('active')">
             Active
           </button>
           <button
-            [class.active]="statusFilter() === 'disabled'"
+            [class]="statusFilter() === 'disabled' ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'"
             (click)="statusFilter.set('disabled')">
             Disabled
           </button>
@@ -57,9 +57,9 @@ import { InviteDialogComponent } from './invite-dialog.component';
     }
 
     @if (selectedAppId()) {
-      <div class="create-user-form">
+      <div class="create-user-form card">
         <h3>Create User</h3>
-        <p class="form-help">Creating a user adds them to the team below and gives you their invitation link.</p>
+        <p class="form-help text-muted">Creating a user adds them to the team below and gives you their invitation link.</p>
         <div class="form-row">
           <input [(ngModel)]="newUserDisplayName" placeholder="Display Name" required />
           <input [(ngModel)]="newUserEmail" placeholder="Email (optional)" />
@@ -93,7 +93,7 @@ import { InviteDialogComponent } from './invite-dialog.component';
             </label>
           }
           @if (roles().length === 0) {
-            <span class="form-help">This application defines no roles.</span>
+            <span class="form-help text-muted">This application defines no roles.</span>
           }
         </div>
         <div class="form-row">
@@ -120,7 +120,7 @@ import { InviteDialogComponent } from './invite-dialog.component';
                 <tr (click)="selectUser(user.id)" class="clickable">
                   <td>{{ user.displayName }}</td>
                   <td>{{ user.email || '-' }}</td>
-                  <td><span class="badge" [class.badge-enabled]="user.status === 'active'">{{ user.status }}</span></td>
+                  <td><span class="badge" [class.badge-success]="user.status === 'active'" [class.badge-muted]="user.status !== 'active'">{{ user.status }}</span></td>
                 </tr>
               }
             </tbody>
@@ -132,136 +132,50 @@ import { InviteDialogComponent } from './invite-dialog.component';
   styles: [`
     .toolbar {
       display: flex;
-      gap: 16px;
-      align-items: center;
-      margin: 20px 0;
       flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3);
+      margin: var(--space-3) 0;
     }
-
     .app-selector, .filters {
       display: flex;
-      gap: 8px;
       align-items: center;
+      gap: var(--space-2);
     }
-
-    .app-selector select {
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
+    select, .search-input, .form-row input:not([type="checkbox"]) {
+      padding: var(--space-2);
+      background: var(--color-bg);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
     }
-
     .search-input {
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
       flex: 1;
-      min-width: 200px;
+      min-width: 12rem;
     }
-
-    .filters button {
-      padding: 6px 12px;
-      border: 1px solid #ddd;
-      background: white;
-      cursor: pointer;
-      border-radius: 4px;
-    }
-
-    .filters button.active {
-      background: #2563eb;
-      color: white;
-      border-color: #2563eb;
-    }
-
     .create-user-form {
-      background: #f9fafb;
-      padding: 16px;
-      border-radius: 4px;
-      margin: 20px 0;
+      margin: var(--space-3) 0;
     }
-
+    .create-user-form h3 {
+      margin-top: 0;
+    }
     .form-row {
       display: flex;
-      gap: 8px;
-      margin-top: 12px;
+      align-items: center;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
     }
-
-    .form-row input {
-      padding: 8px;
-      border: 1px solid #ddd;
-      border-radius: 4px;
+    .form-row input:not([type="checkbox"]) {
       flex: 1;
     }
-
-    .users-table {
-      margin-top: 20px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-    }
-
-    thead {
-      background-color: #f3f4f6;
-    }
-
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-
-    .clickable {
-      cursor: pointer;
-    }
-
-    .clickable:hover {
-      background-color: #f9fafb;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 8px;
-      background-color: #e5e7eb;
-      border-radius: 4px;
-      font-size: 12px;
-      color: #333;
-    }
-
-    .badge-enabled {
-      background-color: #dcfce7;
-      color: #166534;
-    }
-
     .form-help {
-      color: #6b7280;
-      font-size: 14px;
-      margin: 4px 0 12px;
+      margin: var(--space-1) 0;
+      font-size: 0.875rem;
     }
-
-    .roles-row {
-      align-items: center;
-    }
-
     .role-option {
       display: inline-flex;
-      gap: 6px;
       align-items: center;
-    }
-
-    .btn-primary {
-      padding: 8px 16px;
-      background-color: #2563eb;
-      color: white;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-
-    .btn-primary:disabled {
-      background-color: #d1d5db;
-      cursor: not-allowed;
+      gap: var(--space-1);
     }
   `]
 })

@@ -25,21 +25,21 @@ import { getErrorMessage } from '../../shared/error-messages';
 
     @if (activeTab() === 'settings') {
       <div class="tab-content">
-        <div class="form-group">
-          <label>Name</label>
-          <input [(ngModel)]="editName" type="text" />
+        <div class="form-field">
+          <label for="app-name">Name</label>
+          <input id="app-name" [(ngModel)]="editName" type="text" />
         </div>
-        <div class="form-group">
-          <label>Key</label>
+        <div class="form-field">
+          <strong>Key</strong>
           <code>{{ application()?.key }}</code>
         </div>
-        <div class="form-group">
-          <label>Tenancy</label>
+        <div class="form-field">
+          <strong>Tenancy</strong>
           <span class="badge">{{ application()?.tenancy }}</span>
         </div>
-        <div class="form-group">
-          <label>Disabled</label>
-          <input [(ngModel)]="editDisabled" type="checkbox" />
+        <div class="form-field">
+          <label for="app-disabled">Disabled</label>
+          <input id="app-disabled" [(ngModel)]="editDisabled" type="checkbox" />
         </div>
         <button (click)="saveSettings()" [disabled]="!editName" class="btn-primary">Save</button>
       </div>
@@ -64,7 +64,7 @@ import { getErrorMessage } from '../../shared/error-messages';
                 <td>{{ role.displayName }}</td>
                 <td>
                   @if (role.isDeprecated) {
-                    <span class="badge badge-deprecated">Deprecated</span>
+                    <span class="badge badge-warning">Deprecated</span>
                   }
                 </td>
                 <td>{{ role.assignmentCount }}</td>
@@ -87,7 +87,7 @@ import { getErrorMessage } from '../../shared/error-messages';
         } @else {
           <button (click)="onCreateTenant()" class="btn-primary">Create Tenant</button>
         }
-        <table style="margin-top: 20px;">
+        <table>
           <thead>
             <tr>
               <th>Name</th>
@@ -100,7 +100,7 @@ import { getErrorMessage } from '../../shared/error-messages';
               <tr (click)="navigateToTenant(tenant.id)" class="clickable">
                 <td>{{ tenant.name }}</td>
                 <td>
-                  <span class="badge" [class.badge-enabled]="!tenant.isDisabled">{{ tenant.isDisabled ? 'Disabled' : 'Enabled' }}</span>
+                  <span class="badge" [class.badge-success]="!tenant.isDisabled" [class.badge-muted]="tenant.isDisabled">{{ tenant.isDisabled ? 'Disabled' : 'Enabled' }}</span>
                 </td>
                 <td>
                   @if (!isSingleTenant()) {
@@ -135,93 +135,16 @@ import { getErrorMessage } from '../../shared/error-messages';
     }
   `,
   styles: [`
-    .tabs {
-      display: flex;
-      gap: 10px;
-      margin: 20px 0;
-      border-bottom: 1px solid #e5e7eb;
+    .form-field {
+      max-width: 25rem;
+      align-items: flex-start;
     }
-    .tabs button {
-      padding: 10px 16px;
-      background: none;
-      border: none;
-      cursor: pointer;
-      border-bottom: 2px solid transparent;
-      color: #666;
-    }
-    .tabs button.active {
-      color: #3b82f6;
-      border-bottom-color: #3b82f6;
-    }
-    .tab-content {
-      margin-top: 20px;
-    }
-    .form-group {
-      margin-bottom: 16px;
-    }
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: 500;
-    }
-    input[type="text"] {
+    .form-field input[type="text"] {
       width: 100%;
-      max-width: 400px;
-      padding: 8px;
-      border: 1px solid #d1d5db;
-      border-radius: 4px;
+      box-sizing: border-box;
     }
     table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-    }
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .clickable {
-      cursor: pointer;
-    }
-    .clickable:hover {
-      background-color: #f9fafb;
-    }
-    .badge {
-      display: inline-block;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-size: 12px;
-    }
-    .badge-enabled {
-      background-color: #dcfce7;
-      color: #166534;
-    }
-    .badge-deprecated {
-      background-color: #fef3c7;
-      color: #92400e;
-    }
-    .btn-primary, .btn-danger {
-      padding: 8px 16px;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background-color: #3b82f6;
-      color: white;
-    }
-    .btn-primary:disabled {
-      background-color: #d1d5db;
-      cursor: not-allowed;
-    }
-    .btn-danger {
-      background-color: #ef4444;
-      color: white;
-    }
-    .btn-sm {
-      padding: 4px 8px;
-      font-size: 12px;
+      margin-top: var(--space-3);
     }
   `]
 })

@@ -17,7 +17,7 @@ import { getErrorMessage } from '../../shared/error-messages';
 
     <button (click)="onCreateTeam()" class="btn-primary">Create Team</button>
 
-    <div class="teams-table" style="margin-top: 20px;">
+    <div class="teams-table">
       @if (teams().length === 0) {
         <p>No teams found.</p>
       } @else {
@@ -35,13 +35,13 @@ import { getErrorMessage } from '../../shared/error-messages';
                 <td>
                   {{ team.name }}
                   @if (team.isDefault) {
-                    <span class="badge badge-default">Default</span>
+                    <span class="badge badge-muted">Default</span>
                   }
                 </td>
-                <td><span class="badge badge-enabled">Enabled</span></td>
+                <td><span class="badge badge-success">Enabled</span></td>
                 <td>
                   @if (!team.isDefault) {
-                    <button (click)="onRenameTeam($event, team)" class="btn-sm">Rename</button>
+                    <button (click)="onRenameTeam($event, team)" class="btn-secondary btn-sm">Rename</button>
                     <button (click)="onDeleteTeam($event, team)" class="btn-danger btn-sm">Delete</button>
                   }
                 </td>
@@ -53,54 +53,14 @@ import { getErrorMessage } from '../../shared/error-messages';
     </div>
   `,
   styles: [`
-    .btn-primary, .btn-danger {
-      padding: 8px 16px;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
+    .teams-table {
+      margin-top: var(--space-4);
     }
-    .btn-primary {
-      background-color: #3b82f6;
-      color: white;
+    td .badge-muted {
+      margin-left: var(--space-2);
     }
-    .btn-danger {
-      background-color: #ef4444;
-      color: white;
-    }
-    .btn-sm {
-      padding: 4px 8px;
-      font-size: 12px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: white;
-    }
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #e5e7eb;
-    }
-    .clickable {
-      cursor: pointer;
-    }
-    .clickable:hover {
-      background-color: #f9fafb;
-    }
-    .badge {
-      display: inline-block;
-      padding: 4px 8px;
-      border-radius: 4px;
-      font-size: 12px;
-      margin-left: 8px;
-    }
-    .badge-default {
-      background-color: #e0e7ff;
-      color: #312e81;
-    }
-    .badge-enabled {
-      background-color: #dcfce7;
-      color: #166534;
+    td button + button {
+      margin-left: var(--space-2);
     }
   `]
 })
