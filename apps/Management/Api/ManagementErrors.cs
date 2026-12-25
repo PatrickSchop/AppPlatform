@@ -22,6 +22,7 @@ public static class ManagementErrors
     public const string SingleTenantApp = "single_tenant_app";
     public const string LastTenant = "last_tenant";
     public const string DefaultTeam = "default_team";
+    public const string CannotRenameManagement = "cannot_rename_management";
 
     // Users and members
     public const string LastAdmin = "last_admin";
@@ -43,4 +44,5 @@ public static class ManagementErrors
     public const string KeyMismatch = "key_mismatch";
     public const string InvalidManifest = "invalid_manifest";
     public const string TidRequired = "tid_required";
+    public const string TenancyDowngrade = "tenancy_downgrade";
 }

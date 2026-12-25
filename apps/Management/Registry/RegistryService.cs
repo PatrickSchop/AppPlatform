@@ -99,9 +99,7 @@ public sealed class RegistryService(RegistryDbContext db)
                         .CountAsync(t => t.ApplicationId == app.Id && !t.IsDisabled, ct);
                     if (enabledTenantCount > 1)
                     {
-                        throw new InvalidOperationException(
-                            $"Cannot change tenancy from Multi to Single: application '{registration.Key}' " +
-                            $"has {enabledTenantCount} enabled tenants.");
+                        throw new RegistryConflictException(ManagementErrors.TenancyDowngrade);
                     }
                 }
 
@@ -427,6 +425,14 @@ public sealed class RegistryService(RegistryDbContext db)
             var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId, ct)
                 ?? throw new RegistryNotFoundException();
 
+            // Administrators sign in through this tenant, and bootstrap and the last-admin check find it by name
+            var isManagement = await db.Applications.AnyAsync(
+                a => a.Id == tenant.ApplicationId && a.Key == "management", ct);
+            if (isManagement && isDisabled == true)
+                throw new RegistryConflictException(ManagementErrors.CannotDisableManagement);
+            if (isManagement && name != null && name != tenant.Name && name != "Default")
+                throw new RegistryConflictException(ManagementErrors.CannotRenameManagement);
+
             if (name != null)
                 tenant.Name = name;
             if (isDisabled.HasValue)
@@ -605,6 +611,7 @@ public sealed class RegistryService(RegistryDbContext db)
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            db.ChangeTracker.Clear(); // a retry must not see the entities of the failed attempt
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
@@ -685,6 +692,7 @@ public sealed class RegistryService(RegistryDbContext db)
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            db.ChangeTracker.Clear(); // a retry must not see the entities of the failed attempt
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             var member = await db.TeamMembers.FirstOrDefaultAsync(m => m.Id == memberId, ct)
@@ -746,6 +754,7 @@ public sealed class RegistryService(RegistryDbContext db)
         var strategy = db.Database.CreateExecutionStrategy();
         await strategy.ExecuteAsync(async () =>
         {
+            db.ChangeTracker.Clear(); // a retry must not see the entities of the failed attempt
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             var member = await db.TeamMembers
@@ -821,7 +830,16 @@ public sealed class RegistryService(RegistryDbContext db)
         };
 
         db.Invitations.Add(invitation);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // An open invitation was accepted or revoked after it was read here: start again
+            db.ChangeTracker.Clear();
+            return await CreateInvitationAsync(userId, actorUserId, options, ct);
+        }
 
         return (invitation.Id, token, expiresUtc);
     }
@@ -937,6 +955,15 @@ public sealed class RegistryService(RegistryDbContext db)
 
             await db.SaveChangesAsync(ct);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else accepted or revoked it after it was read here
+            db.ChangeTracker.Clear();
+            var current = await db.Invitations.FirstOrDefaultAsync(i => i.TokenHash == tokenHash, ct);
+            if (current == null || current.RevokedUtc.HasValue)
+                throw new RegistryNotFoundException();
+            throw new RegistryConflictException(ManagementErrors.InvitationUsed);
+        }
         catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_Users_ObjectId_IssuerTenantId") == true)
         {
             throw new RegistryConflictException(ManagementErrors.IdentityAlreadyRegistered);
@@ -948,8 +975,24 @@ public sealed class RegistryService(RegistryDbContext db)
         var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Id == invitationId, ct)
             ?? throw new RegistryNotFoundException();
 
+        if (invitation.AcceptedUtc.HasValue)
+            throw new RegistryConflictException(ManagementErrors.InvitationUsed);
+
+        // Already revoked: nothing to do
+        if (invitation.RevokedUtc.HasValue)
+            return;
+
         invitation.RevokedUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Accepted or revoked after it was read here: decide again on the current row
+            db.ChangeTracker.Clear();
+            await RevokeInvitationAsync(invitationId, ct);
+        }
     }
 
     public async Task<List<Invitation>> GetUserInvitationsAsync(Guid userId, CancellationToken ct)
@@ -964,6 +1007,11 @@ public sealed class RegistryService(RegistryDbContext db)
     {
         var managementApp = await db.Applications.FirstOrDefaultAsync(a => a.Key == "management", ct)
             ?? throw new RegistryNotFoundException();
+
+        // Writing this row holds its lock until the transaction ends, so two checks cannot run at the
+        // same time: the second one waits and then counts what the first one left.
+        managementApp.UpdatedUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
 
         var defaultTenant = await db.Tenants.FirstOrDefaultAsync(
             t => t.ApplicationId == managementApp.Id && t.Name == "Default", ct)

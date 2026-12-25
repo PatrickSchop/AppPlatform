@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { describeError, managementMessages } from './error-messages';
 
 /** Codes that only deployers and apps get, never a user of this WebApp. */
-const REGISTRY_API_CODES = ['caller_not_allowed', 'key_mismatch', 'invalid_manifest', 'tid_required'];
+const REGISTRY_API_CODES = ['caller_not_allowed', 'key_mismatch', 'invalid_manifest', 'tid_required', 'tenancy_downgrade'];
 
 const source = readFileSync(resolve(process.cwd(), '../Api/ManagementErrors.cs'), 'utf8');
 const codes = Array.from(source.matchAll(/public const string \w+ = "([a-z_]+)";/g), m => m[1]);

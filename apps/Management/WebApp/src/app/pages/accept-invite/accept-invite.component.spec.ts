@@ -7,6 +7,7 @@ import { ToastService } from '@patrickschop/app-client-angular';
 import { AUTH_CLIENT, API_CLIENT } from '@patrickschop/app-client-angular';
 
 describe('AcceptInviteComponent', () => {
+  const VALID_TOKEN = 'A'.repeat(43);
   let component: AcceptInviteComponent;
   let fixture: ComponentFixture<AcceptInviteComponent>;
   let adminService: AdminService;
@@ -14,12 +15,14 @@ describe('AcceptInviteComponent', () => {
   let router: Router;
   let activatedRoute: ActivatedRoute;
   let mockAuthClient: any;
+  let routeToken: string;
 
   beforeEach(async () => {
     mockAuthClient = {
       getAccount: () => null,
       signIn: vi.fn().mockResolvedValue(undefined)
     };
+    routeToken = VALID_TOKEN;
 
     await TestBed.configureTestingModule({
       imports: [AcceptInviteComponent],
@@ -31,7 +34,7 @@ describe('AcceptInviteComponent', () => {
           useValue: {
             snapshot: {
               paramMap: {
-                get: (key: string) => key === 'token' ? 'test-token' : null
+                get: (key: string) => key === 'token' ? routeToken : null
               }
             }
           }
@@ -159,5 +162,18 @@ describe('AcceptInviteComponent', () => {
     await fixture.whenStable();
 
     expect(component.error()).toContain('Invalid');
+  });
+
+  it('refuses a token that would change the path of the API call', async () => {
+    signedIn();
+    routeToken = '../admin/users/u1/invitations#';
+    const preview = vi.spyOn(adminService, 'previewInvitation').mockResolvedValue({
+      displayName: 'Q', applications: [], expiresUtc: '2026-11-01T00:00:00Z'
+    });
+
+    await component.ngOnInit();
+
+    expect(component.error()).toContain('Invalid');
+    expect(preview).not.toHaveBeenCalled();
   });
 });

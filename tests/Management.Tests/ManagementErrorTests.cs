@@ -267,4 +267,25 @@ public class ManagementErrorTests
             Assert.True(seen.Add(value), $"Duplicate code: {value}");
         }
     }
+
+    [Fact]
+    public async Task PatchUser_DisableLastAdmin_Returns409_LastAdmin()
+    {
+        await using var db = CreateContext();
+        var svc = new RegistryService(db);
+        await svc.UpsertApplicationAsync(
+            new ApplicationRegistration("management", "Management", TenancyMode.Single,
+                [new AppRoleDefinition("admin", "Admin")], null),
+            default);
+        var adminId = await svc.EnsureAdminAsync(new IdentityKey("oid", "tid"), "Admin", default);
+        var app = await db.Applications.FirstAsync(a => a.Key == "management");
+        var endpoints = new AdminEndpoints(svc, db,
+            Options.Create(new RegistryOptions { PublicBaseUrl = "https://example.test" }), new MockLogger<AdminEndpoints>());
+        var req = CreateRequestWithClaimsAndBody("oid", "tid", new { isDisabled = true });
+
+        var (status, error) = Read(await endpoints.PatchUserAsync(req, app.Id.ToString(), adminId.ToString(), default));
+
+        Assert.Equal(409, status);
+        Assert.Equal("last_admin", error);
+    }
 }

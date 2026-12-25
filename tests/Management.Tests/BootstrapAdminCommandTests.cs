@@ -155,4 +155,20 @@ public class BootstrapAdminCommandTests
 
         Assert.NotEqual(0, exitCode);
     }
+
+    [Fact]
+    public async Task RunAsync_OtherGuidNotation_StoresTheFormOfTheToken()
+    {
+        var services = await BuildServicesWithManagementAppAsync();
+        var oid = Guid.NewGuid();
+        var tid = Guid.NewGuid();
+        var args = new PlatformCommandArgs(["--bootstrap-admin",
+            "--oid", oid.ToString("B").ToUpperInvariant(), "--tid", tid.ToString("N"), "--name", "Test Admin"]);
+
+        Assert.Equal(0, await new BootstrapAdminCommand().RunAsync(args, services, default));
+
+        var user = await services.GetRequiredService<RegistryDbContext>().Users.SingleAsync();
+        Assert.Equal(oid.ToString("D"), user.ObjectId);
+        Assert.Equal(tid.ToString("D"), user.IssuerTenantId);
+    }
 }

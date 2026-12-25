@@ -431,6 +431,10 @@ public sealed class AdminEndpoints(
         {
             return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
+        catch (RegistryConflictException ex)
+        {
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
+        }
     }
 
     // Members

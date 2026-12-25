@@ -65,4 +65,20 @@ public class RegistryOptionsTests
         o.InvitationLifetimeMinutes = minutes;
         Assert.Equal(valid, !RegistryOptions.Validate(o, false).Any());
     }
+
+    [Fact]
+    public void AppSettings_CacheMembershipsForAtMostOneMinute()
+    {
+        // A disabled or demoted administrator keeps access until the cached membership expires.
+        var folder = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (folder != null && !System.IO.File.Exists(System.IO.Path.Combine(folder.FullName, "AppPlatform.slnx")))
+            folder = folder.Parent;
+        Assert.NotNull(folder);
+        using var json = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(
+            System.IO.Path.Combine(folder!.FullName, "apps", "Management", "appsettings.json")));
+
+        var text = json.RootElement.GetProperty("tenancy").GetProperty("cacheDuration").GetString();
+
+        Assert.InRange(System.TimeSpan.Parse(text!), System.TimeSpan.FromSeconds(1), System.TimeSpan.FromMinutes(1));
+    }
 }

@@ -12,6 +12,7 @@ export const managementMessages: Record<string, string> = {
   single_tenant_app: 'Single-tenant applications cannot have additional tenants',
   last_tenant: 'An application must keep at least one tenant',
   default_team: 'The Default team cannot be deleted or renamed',
+  cannot_rename_management: 'The tenant of the management application cannot be renamed',
   last_admin: 'This would leave no administrator',
   team_not_found: 'The selected team no longer exists',
   team_not_in_application: 'The selected team does not belong to this application',

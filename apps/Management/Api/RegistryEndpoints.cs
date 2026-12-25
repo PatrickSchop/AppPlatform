@@ -32,6 +32,13 @@ public sealed class RegistryEndpoints(
             return new ObjectResult(PlatformErrors.Body(authError)) { StatusCode = 403 };
         }
 
+        // The management app registers itself (SelfRegistrationStep). A deployer could deprecate its admin role.
+        if (key == "management")
+        {
+            logger.LogWarning("Registry register denied: the management application registers itself.");
+            return new ObjectResult(PlatformErrors.Body(ManagementErrors.CallerNotAllowed)) { StatusCode = 403 };
+        }
+
         // Deserialize body
         RegistrationBody? body;
         try
@@ -44,7 +51,9 @@ public sealed class RegistryEndpoints(
             return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
         }
 
-        if (body == null)
+        // The JSON reader does not enforce the non-nullable properties
+        if (body == null || body.DisplayName == null || body.Roles == null ||
+            body.Roles.Any(r => r == null || r.Name == null || r.DisplayName == null))
             return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidBody));
 
         // Validate key matches route
@@ -71,7 +80,15 @@ public sealed class RegistryEndpoints(
             body.Roles,
             body.ServicePrincipalId);
 
-        var result = await registryService.UpsertApplicationAsync(registration, ct);
+        RegistrationResult result;
+        try
+        {
+            result = await registryService.UpsertApplicationAsync(registration, ct);
+        }
+        catch (RegistryConflictException ex)
+        {
+            return new ObjectResult(PlatformErrors.Body(ex.Code)) { StatusCode = 409 };
+        }
 
         // Set cache control
         req.HttpContext.Response.Headers["Cache-Control"] = "no-store";
@@ -81,14 +98,10 @@ public sealed class RegistryEndpoints(
 
     public async Task<IActionResult> GetMembershipsAsync(HttpRequest req, string key, string oid, CancellationToken ct)
     {
-        // Look up application by key
+        // Check the caller first: an unknown key gets the same answer as someone else's key
         var app = await registryService.GetApplicationByKeyAsync(key, ct);
-        if (app == null)
-            return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
-
-        // Check authorization
         var authError = RegistryCallers.CheckMembershipLookup(
-            req.HttpContext.User, app.ServicePrincipalId, options.Value, logger);
+            req.HttpContext.User, app?.ServicePrincipalId, options.Value, logger);
         if (authError != null)
         {
             return new ObjectResult(PlatformErrors.Body(authError)) { StatusCode = 403 };

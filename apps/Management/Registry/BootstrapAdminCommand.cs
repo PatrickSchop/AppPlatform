@@ -25,7 +25,7 @@ public sealed class BootstrapAdminCommand : IPlatformCommand
             return 2;
         }
 
-        if (!Guid.TryParse(oidStr, out _))
+        if (!Guid.TryParse(oidStr, out var oid))
         {
             Console.Error.WriteLine($"Error: --oid '{oidStr}' is not a valid GUID.");
             return 2;
@@ -37,7 +37,7 @@ public sealed class BootstrapAdminCommand : IPlatformCommand
             return 2;
         }
 
-        if (!Guid.TryParse(tidStr, out _))
+        if (!Guid.TryParse(tidStr, out var tid))
         {
             Console.Error.WriteLine($"Error: --tid '{tidStr}' is not a valid GUID.");
             return 2;
@@ -49,7 +49,8 @@ public sealed class BootstrapAdminCommand : IPlatformCommand
             return 2;
         }
 
-        var identity = new IdentityKey(oidStr, tidStr);
+        // Tokens carry the hyphenated form; any other notation would create an admin who cannot sign in
+        var identity = new IdentityKey(oid.ToString("D"), tid.ToString("D"));
 
         var registryService = services.GetRequiredService<RegistryService>();
 

@@ -59,6 +59,8 @@ public class RegistryDbContext(DbContextOptions<RegistryDbContext> options, Plat
             e.ToTable("Users");
             e.Property(u => u.ObjectId).HasMaxLength(64);
             e.Property(u => u.IssuerTenantId).HasMaxLength(64);
+            // Two people accepting at the same time: only the first may bind the account
+            e.Property(u => u.BoundUtc).IsConcurrencyToken();
             // Filtered unique index: only when ObjectId is not null
             e.HasIndex(u => new { u.ObjectId, u.IssuerTenantId })
                 .IsUnique()
@@ -90,6 +92,9 @@ public class RegistryDbContext(DbContextOptions<RegistryDbContext> options, Plat
         {
             e.ToTable("Invitations");
             e.Property(i => i.TokenHash).HasMaxLength(64).IsFixedLength();
+            // Accept and revoke at the same time: only the first may win
+            e.Property(i => i.AcceptedUtc).IsConcurrencyToken();
+            e.Property(i => i.RevokedUtc).IsConcurrencyToken();
             e.HasIndex(i => i.TokenHash).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(i => i.UserId)
                 .OnDelete(DeleteBehavior.Restrict);

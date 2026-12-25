@@ -334,6 +334,67 @@ public class RegistryEndpointTests
         // It should be 404 (no user memberships yet) or 200, not 403
         Assert.IsType<NotFoundObjectResult>(getResult);  // no memberships → 404, not 403
     }
+
+    private const string Tid = "11111111-1111-1111-1111-111111111111";
+    private const string Deployer = "22222222-2222-2222-2222-222222222222";
+    private static RegistryOptions Trusted() => new() { TrustedTenantId = Tid, TrustedDeployers = [Deployer] };
+
+    [Fact]
+    public async Task RegisterAsync_ManagementKey_Returns403_AdminRoleStays()
+    {
+        var services = await BuildServicesWithManagementAppAsync(Trusted());
+        var body = new RegistrationBody("management", "X", TenancyMode.Single, [], null);
+
+        var result = await services.GetRequiredService<RegistryEndpoints>()
+            .RegisterAsync(CreateRequestWithClaimsAndBody(Deployer, Tid, body), "management", default);
+
+        Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
+        var db = services.GetRequiredService<RegistryDbContext>();
+        Assert.False((await db.Roles.SingleAsync(r => r.Name == "admin")).IsDeprecated);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_WithoutRoles_Returns400_InvalidBody()
+    {
+        var services = await BuildServicesWithManagementAppAsync(Trusted());
+        var body = new RegistrationBody("test-app", "Test App", TenancyMode.Single, null!, null);
+
+        var result = await services.GetRequiredService<RegistryEndpoints>()
+            .RegisterAsync(CreateRequestWithClaimsAndBody(Deployer, Tid, body), "test-app", default);
+
+        Assert.Contains("invalid_body", Assert.IsType<BadRequestObjectResult>(result).Value!.ToString());
+    }
+
+    [Fact]
+    public async Task RegisterAsync_MultiToSingleWithTwoTenants_Returns409_TenancyDowngrade()
+    {
+        var services = await BuildServicesWithManagementAppAsync(Trusted());
+        var registered = await services.GetRequiredService<RegistryService>().UpsertApplicationAsync(
+            new ApplicationRegistration("test-app", "Test App", TenancyMode.Multi, [], null), default);
+        var db = services.GetRequiredService<RegistryDbContext>();
+        db.Tenants.Add(new Tenant { ApplicationId = registered.ApplicationId, Name = "Second" });
+        await db.SaveChangesAsync();
+        var body = new RegistrationBody("test-app", "Test App", TenancyMode.Single, [], null);
+
+        var result = await services.GetRequiredService<RegistryEndpoints>()
+            .RegisterAsync(CreateRequestWithClaimsAndBody(Deployer, Tid, body), "test-app", default);
+
+        var conflict = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(409, conflict.StatusCode);
+        Assert.Contains("tenancy_downgrade", conflict.Value!.ToString());
+    }
+
+    [Fact]
+    public async Task GetMembershipsAsync_UnknownKey_Returns403_LikeAnotherAppsKey()
+    {
+        var services = await BuildServicesWithManagementAppAsync(Trusted());
+        var req = CreateRequestWithClaimsAndBody(Guid.NewGuid().ToString(), Tid, null, $"?tid={Tid}");
+
+        var result = await services.GetRequiredService<RegistryEndpoints>()
+            .GetMembershipsAsync(req, "no-such-app", Guid.NewGuid().ToString(), default);
+
+        Assert.Equal(403, Assert.IsType<ObjectResult>(result).StatusCode);
+    }
 }
 
 // Mock logger for tests

@@ -87,6 +87,10 @@ public sealed class InvitationEndpoints(
         {
             return new NotFoundObjectResult(PlatformErrors.Body(ManagementErrors.NotFound));
         }
+        catch (RegistryConflictException ex)
+        {
+            return new ConflictObjectResult(PlatformErrors.Body(ex.Code));
+        }
     }
 
     // Public endpoint: preview invitation

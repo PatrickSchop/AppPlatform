@@ -90,7 +90,7 @@ export class AcceptInviteComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.token = this.route.snapshot.paramMap.get('token') || '';
 
-    if (!this.token) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(this.token)) {
       this.error.set('Invalid invitation link');
       this.loading.set(false);
       return;

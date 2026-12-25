@@ -112,7 +112,7 @@ public class RegistryServiceTests
         db.Tenants.Add(new Tenant { ApplicationId = r1.ApplicationId, Name = "Tenant2" });
         await db.SaveChangesAsync();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<RegistryConflictException>(
             () => svc.UpsertApplicationAsync(Reg("myapp", TenancyMode.Single, "admin"), default));
     }
 

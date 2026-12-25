@@ -33,7 +33,7 @@ const pages = [
   ['user-memberships', '/users/u2?appId=a1', 'Memberships'],
   ['user-invitations', '/users/u2?appId=a1', 'Invitations'],
   ['invite-dialog', '/users/u2?appId=a1', 'Invitations|Create new invite link'],
-  ['accept-invite', '/invite/token'],
+  ['accept-invite', '/invite/' + 'A'.repeat(43)],
   ['no-access', '/no-access'],
   ['error', '/error?message=The%20management%20API%20returned%20HTTP%20500.'],
 ];

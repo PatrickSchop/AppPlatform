@@ -218,4 +218,64 @@ public class AdminServiceTests
             () => svc.DeleteTenantAsync(tenant.Id, default));
         Assert.Equal("last_tenant", ex3.Code);
     }
+
+    [Fact]
+    public async Task LastAdminGuard_WritesTheManagementRow_SoTwoChecksCannotRunTogether()
+    {
+        // The lock itself needs SQL Server; this pins the write that takes it.
+        var (svc, db, _, _, pMember, _) = await TwoAdmins();
+        await using var owned = db;
+        var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        (await db.Applications.SingleAsync(a => a.Key == "management")).UpdatedUtc = old;
+        await db.SaveChangesAsync();
+
+        await svc.SetMemberRolesAsync(pMember, [], default);
+
+        db.ChangeTracker.Clear();
+        Assert.NotEqual(old, (await db.Applications.SingleAsync(a => a.Key == "management")).UpdatedUtc);
+    }
+
+    private static async Task<(RegistryDbContext Db, RegistryService Svc, Guid TenantId)> AppWithTenant(string key)
+    {
+        var db = CreateContext();
+        var svc = new RegistryService(db);
+        var app = await svc.UpsertApplicationAsync(Reg(key, TenancyMode.Single, "admin"), default);
+        return (db, svc, (await db.Tenants.SingleAsync(t => t.ApplicationId == app.ApplicationId)).Id);
+    }
+
+    [Fact]
+    public async Task ManagementTenant_CannotBeDisabled()
+    {
+        var (db, svc, tenantId) = await AppWithTenant("management");
+        await using var owned = db;
+
+        var ex = await Assert.ThrowsAsync<RegistryConflictException>(
+            () => svc.UpdateTenantAsync(tenantId, null, true, default));
+        Assert.Equal("cannot_disable_management", ex.Code);
+    }
+
+    [Fact]
+    public async Task ManagementTenant_CannotBeRenamed()
+    {
+        var (db, svc, tenantId) = await AppWithTenant("management");
+        await using var owned = db;
+
+        var ex = await Assert.ThrowsAsync<RegistryConflictException>(
+            () => svc.UpdateTenantAsync(tenantId, "Other", null, default));
+        Assert.Equal("cannot_rename_management", ex.Code);
+    }
+
+    [Fact]
+    public async Task TenantOfAnotherApplication_CanBeRenamedAndDisabled()
+    {
+        var (db, svc, tenantId) = await AppWithTenant("myapp");
+        await using var owned = db;
+
+        await svc.UpdateTenantAsync(tenantId, "Other", true, default);
+
+        db.ChangeTracker.Clear();
+        var tenant = await db.Tenants.SingleAsync(t => t.Id == tenantId);
+        Assert.Equal("Other", tenant.Name);
+        Assert.True(tenant.IsDisabled);
+    }
 }
