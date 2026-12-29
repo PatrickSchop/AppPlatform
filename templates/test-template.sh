@@ -105,6 +105,7 @@ EOF
   metadata="$(find "$app/bin" -name functions.metadata | head -1)"
   [ -n "$metadata" ] || fail "no functions.metadata for $tenancy"
   has "$metadata" GetSignals
+  lacks "$metadata" ScheduledTaskCheck
   if [ "$tenancy" = none ]; then
     lacks "$metadata" GetMyTenants
     lacks "$metadata" GetItems

@@ -74,13 +74,15 @@ when something invokes a check:
   `GET /api/tasks/notifications` answer at once, also while tasks run.
 - **After your own endpoint created or resumed a task**, call `expectTaskStart()` on the poller (Angular:
   `BackgroundTaskService`, React: `useBackgroundTasks()`). Otherwise the task waits for the next refresh.
-- **A timer is the safety net**, not the primary path (`ScheduledTaskCheck`,
-  `backgroundTasks:checkSchedule`, default every 5 minutes). It covers tasks nobody is
-  watching -- created from `--migrate`, or abandoned after the app scaled to another instance.
+- **Nothing runs while nobody uses the app.** A task that is left behind, because its worker stopped or
+  everyone closed the app, runs when a client next opens it. That check also takes over tasks whose lease
+  expired. An app that must run work unattended needs its own trigger, for example a timer function that
+  calls `ITaskExecutionManager.CheckAndStartTasksAsync()`. It then needs the package
+  `Microsoft.Azure.Functions.Worker.Extensions.Timer`, and each run opens the database, so a serverless
+  database may never pause.
 
-Nothing here keeps the app "running" between invocations; each pass only does work while an
-HTTP call or the timer is already executing, so a Consumption-plan app still scales to zero
-once nobody is polling.
+Nothing here keeps the app "running" between invocations; tasks run only inside an HTTP call, so a
+Consumption-plan app still scales to zero once nobody uses it.
 
 ## Polling for Progress
 
@@ -94,4 +96,5 @@ console.log(myTask.completionPercentage, myTask.status);
 
 The status is one of New, Resumed, NotStarted, Running, Paused, Completed and Failed.
 
-The platform automatically handles cancellation via HTTP context abort tokens.
+A task keeps running when the client that started it leaves. If its worker stops, a later check calls the handler
+again once the lease has expired, so a handler must be safe to run more than once.

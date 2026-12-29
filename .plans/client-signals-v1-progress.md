@@ -3,7 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 6 of 11. **Next action:** P06 executor (`runs/P06/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 7 of 11. **Next action:** P07 executor (`runs/P07/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -20,8 +20,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P02 | done | dcbe506 | 97 / 283 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P03 | done | ccb612e | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; `05-exec-a2` repaired a race in `SignalHub` from P02; review `06-verify-a2` ACHIEVED. |
 | P04 | done | 1b2e548 | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P05 | done | this commit | 97 / 312 / 88 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P06 | not started | | | |
+| P05 | done | 22a8d33 | 97 / 312 / 88 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
+| P06 | done | this commit | 97 / 312 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P07 | not started | | | |
 | P08 | not started | | | |
 | P09 | not started | | | |
@@ -112,3 +112,7 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   Server a task went New, Running, Completed although its client had left. Cost: minimax-m3.1-flash, 0.05 usd.
 - 2026-12-29: P05 status review `02-verify` ACHIEVED. One stale sentence about cancellation in
   `samples/SampleApp/docs/background-tasks.md` goes into P06, which changes that file anyway.
+- 2026-12-29: P05 published as 22a8d33, CI run 52516745202 passed. P06 executor `01-exec-a1` started.
+- 2026-12-29: P06 executor `01-exec-a1` COMPLETE: tests 97 / 312, bicep and template test as expected. Cost:
+  minimax-m3.1-flash, 0.02 usd.
+- 2026-12-29: P06 status review `02-verify` ACHIEVED.

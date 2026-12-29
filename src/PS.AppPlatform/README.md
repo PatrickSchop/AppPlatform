@@ -24,7 +24,7 @@ host.Run();
 The platform reads these sections from `appsettings.json`:
 
 - **`database`**: SQL connection string. Uses managed identity by default via `AzureSqlTokenInterceptor`.
-- **`backgroundTasks`**: Task execution settings (checkSchedule, maxConcurrentTasks, leaseSeconds).
+- **`backgroundTasks`**: Task execution settings (maxConcurrentTasks, leaseSeconds).
 - **`staticContent`**: Source (LocalFiles, Azure) and root path.
 - **`signals`** (optional, off by default): `enabled`, `tableServiceUri` (the app's storage account; `connectionString` in development), `tableName`, `pollIntervalMs` (250), `waitSeconds` (30). The host does not start when signals are on without storage, or when the app registers a topic while they are off.
 - **`authentication`** (optional): `{ "enabled": bool, "azureEntraId": { "tenantId": "...", "clientId": "..." } }`.

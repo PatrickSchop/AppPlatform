@@ -188,7 +188,9 @@ parts:
 - **Endpoints:** every `/api/*` function is default-deny. Keep `[Authorize]` on yours. Anonymous
   endpoints and endpoints without a tenant (`[TenantOptional]`) are explained in
   [multi-tenancy.md](multi-tenancy.md#tenant-resolution).
-- **Background tasks:** task lists are per tenant; the SPA polls only once a tenant is selected.
+- **Background tasks:** task lists are per tenant; the SPA reads them only once a tenant is selected.
+  Tasks run only while someone uses the app; see
+  [background-tasks.md](../samples/SampleApp/docs/background-tasks.md#how-a-task-actually-runs).
 
 When you add a role to `Manifest.cs`, it appears in the management app on the next deploy. A role you
 remove is deprecated, not deleted ([Registration](multi-tenancy.md#registration)).

@@ -14,7 +14,6 @@ Azure Functions worker indexing is source-generator based and only sees the curr
 - `GetWebAppConfiguration` â€” public app config endpoint
 - `GetHealth` â€” health check
 - `InitializeDatabase` â€” one-time migration trigger
-- `ScheduledTaskCheck` â€” timer-triggered task executor
 
 All endpoints are wired to services from `PS.AppPlatform` â€” nothing special to configure beyond adding the platform modules to your host.
 

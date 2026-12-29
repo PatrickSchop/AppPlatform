@@ -28,7 +28,7 @@ None.
 | `infra/app.bicep` | remove the setting; change one comment |
 | `src/PS.AppPlatform.Functions/README.md` | remove the `ScheduledTaskCheck` line |
 | `src/PS.AppPlatform/README.md` | in the `backgroundTasks` line, remove `checkSchedule, ` |
-| `samples/SampleApp/docs/background-tasks.md` | replace the timer bullet |
+| `samples/SampleApp/docs/background-tasks.md` | replace the timer bullet and the last line |
 | `docs/creating-an-app.md` | one sentence |
 | `templates/test-template.sh` | one check |
 
@@ -76,6 +76,14 @@ Replace the paragraph that starts with "Nothing here keeps the app" by:
 ```markdown
 Nothing here keeps the app "running" between invocations; tasks run only inside an HTTP call, so a
 Consumption-plan app still scales to zero once nobody uses it.
+```
+
+Replace the last line, "The platform automatically handles cancellation via HTTP context abort tokens." (no longer
+true since P05), by:
+
+```markdown
+A task keeps running when the client that started it leaves. If its worker stops, a later check calls the handler
+again once the lease has expired, so a handler must be safe to run more than once.
 ```
 
 ### 3. `docs/creating-an-app.md`

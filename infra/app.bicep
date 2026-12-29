@@ -235,10 +235,6 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
           name: 'backgroundTasks__apiBaseUrl'
           value: 'https://${appName}-api.azurewebsites.net'
         }
-        {
-          name: 'backgroundTasks__checkSchedule'
-          value: '0 */5 * * * *'
-        }
       ], tenancySettings, signalsSettings)
     }
   }
@@ -281,10 +277,10 @@ resource blobOwnerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 // Roles: Queue/Table Data Contributor on the storage account. Identity-based
-// AzureWebJobsStorage is not blob-only — the Functions host also needs queue and table
-// access for its internal bookkeeping (e.g. timer trigger locking), even for apps that
-// don't use queue/table bindings themselves. See Microsoft's identity-based connections
-// docs for AzureWebJobsStorage.
+// AzureWebJobsStorage is not blob-only: the Functions host also needs queue and table
+// access for its internal bookkeeping, even for apps that don't use queue/table bindings
+// themselves. Signals (signalsEnabled) use the table role too. See Microsoft's
+// identity-based connections docs for AzureWebJobsStorage.
 resource queueDataRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   scope: storageAccount
   name: guid(storageAccount.id, identity.id, '974c5e8b-45b9-4653-ba55-5f855dd0fb88')
