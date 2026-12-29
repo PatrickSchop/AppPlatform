@@ -2,8 +2,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using PS.AppPlatform.Data;
+using PS.AppPlatform.Signals;
 using PS.AppPlatform.Tenancy;
 
 namespace PS.AppPlatform.Tasks;
@@ -16,6 +18,9 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
     private readonly ITenantContext? _tenantContext;
     private readonly ILogger<BackgroundTaskService<TContext>> _logger;
     private readonly int _leaseSeconds;
+    private readonly ISignalPublisher? _signals;
+    private readonly TenancyMode _tenancyMode;
+    private readonly ConcurrentDictionary<Guid, long> _progressRaisedAt = new();
 
     public BackgroundTaskService(
         IScopedDbContextFactory<TContext> scopedFactory,
@@ -27,6 +32,8 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
         _scopedFactory = scopedFactory;
         _unscopedFactory = unscopedFactory;
         _tenantContext = serviceProvider.GetService<ITenantContext>();
+        _signals = serviceProvider.GetService<ISignalPublisher>();
+        _tenancyMode = serviceProvider.GetService(typeof(TenancyMode)) as TenancyMode? ?? TenancyMode.None;
         _logger = logger;
 
         _leaseSeconds = configuration.GetValue("backgroundTasks:leaseSeconds", 300);
@@ -59,6 +66,7 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
         await context.SaveChangesAsync(ct);
 
         _logger.LogInformation("Created background task {TaskId} of type {TaskType}", task.Id, taskType);
+        await RaiseChangedAsync(task.TenantId);
 
         return task.Id;
     }
@@ -109,6 +117,7 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
         await context.SaveChangesAsync(ct);
 
         _logger.LogInformation("Resumed task {TaskId}", taskId);
+        await RaiseChangedAsync(task.TenantId);
 
         return true;
     }
@@ -127,6 +136,11 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
             task.CompletionPercentage = percentage;
             task.UpdatedDate = DateTime.UtcNow;
             await context.SaveChangesAsync();
+
+            if (MayRaiseProgress(taskId))
+            {
+                await RaiseChangedAsync(task.TenantId);
+            }
         }
     }
 
@@ -165,7 +179,38 @@ public class BackgroundTaskService<TContext> : IBackgroundTaskManagementService
             await context.SaveChangesAsync();
 
             _logger.LogInformation("Updated task {TaskId} status to {Status}", taskId, status);
+            await RaiseChangedAsync(task.TenantId);
         }
+    }
+
+    /// <summary>
+    /// Tells waiting clients of the task's tenant. The tenant comes from the task, not from the request:
+    /// one request may run tasks of several tenants.
+    /// </summary>
+    private Task RaiseChangedAsync(Guid? tenantId)
+    {
+        if (_signals is null)
+        {
+            return Task.CompletedTask;
+        }
+        if (tenantId is Guid id)
+        {
+            return _signals.RaiseAsync(PlatformTopics.Tasks, SignalTarget.Tenant(id));
+        }
+        // With tenancy, a task without a tenant is invisible to every user.
+        return _tenancyMode == TenancyMode.None ? _signals.RaiseAsync(PlatformTopics.Tasks) : Task.CompletedTask;
+    }
+
+    /// <summary>At most one progress signal a second per task. One instance of this service follows a task from start to end.</summary>
+    private bool MayRaiseProgress(Guid taskId)
+    {
+        var now = Environment.TickCount64;
+        if (_progressRaisedAt.TryGetValue(taskId, out var last) && now - last < 1000)
+        {
+            return false;
+        }
+        _progressRaisedAt[taskId] = now;
+        return true;
     }
 
     public async Task RenewLeaseAsync(Guid taskId, CancellationToken ct = default)

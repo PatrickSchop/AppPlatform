@@ -74,7 +74,8 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
   });
 
   // Polling waits for a selected tenant, or it would poll into 409s.
-  const tasks = new TaskPoller({ api, autoStart: !tenancy });
+  const signedIn = () => !auth || auth.isSignedIn();
+  const tasks = new TaskPoller({ api, autoStart: !tenancy, canCheck: signedIn });
 
   if (tenancy) {
     const account = auth?.getAccount();

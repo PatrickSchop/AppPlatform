@@ -201,7 +201,7 @@ The starter is deliberately small. In `WebApp/src/app`:
 |---|---|
 | Add a page | Add a standalone component under `pages/`, a route in `app.routes.ts` inside the group guarded by `authGuard` and `tenantGuard`, and a link in `app.component.html` |
 | Call the API | Inject `API_CLIENT` (see `services/example.service.ts`). It adds the access token and `X-Tenant-Id` to every request |
-| Start a background task | `BackgroundTaskService.createTask(type, data)`; progress appears in the top bar |
+| Start a background task | `BackgroundTaskService.createTask(type, data)`; progress appears in the top bar. When your own endpoint creates the task, call `BackgroundTaskService.expectTaskStart()` afterwards |
 | Hide UI by role | `TenantService.hasRole('editor')`. This only hides UI; the API enforces the role |
 | Change the title | `webApp:title` in `appsettings.json` |
 

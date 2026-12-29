@@ -166,6 +166,9 @@ $expectedCount = (ConvertTo-JsonArray $rcProjects.Content).Count
 $r = Invoke-Api -Method POST -Path "/api/projects/count" -Headers $headerC
 $taskId = ($r.Content | ConvertFrom-Json).taskId
 
+# Reading tasks does not run them; this call does, and answers when they have finished.
+$null = Invoke-Api -Method POST -Path "/api/tasks/check" -Headers $headerC
+
 $completedTask = $null
 for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Seconds 1

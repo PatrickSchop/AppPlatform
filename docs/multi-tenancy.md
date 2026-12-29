@@ -287,6 +287,8 @@ The platform endpoints (`GET /api/tasks`, `GET /api/tasks/{id}`, `GET /api/tasks
 and `ResumeTaskAsync` are filtered to the caller's tenant automatically; a user never sees or
 resumes another tenant's task, and a system task with no tenant is invisible to every user.
 
+`POST /api/tasks/check` runs the queued tasks of every tenant, each in its own tenant. It returns no task data.
+
 `TaskExecutionManager` runs each claimed task in its own DI scope and resolves that task's
 tenant into the scope's `ITenantContext` before the handler is created. A handler therefore
 needs no tenancy code of its own — `IDbContextFactory<TContext>` injected into the handler is

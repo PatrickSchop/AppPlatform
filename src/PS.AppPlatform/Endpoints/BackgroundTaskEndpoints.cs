@@ -10,11 +10,9 @@ using PS.AppPlatform.Tasks;
 namespace PS.AppPlatform.Endpoints;
 
 /// <summary>
-/// The read endpoints opportunistically run a claim-and-execute pass before returning, so
-/// that a client polling for task status is what drives execution forward -- there is no
-/// standing background loop and nothing keeps a Consumption-plan app "warm" between calls. A
-/// task queued with nobody watching still runs eventually via the timer safety net
-/// (TaskSchedulerFunctions), just not immediately.
+/// The read endpoints only read. Tasks run inside POST /api/tasks/check, which answers when the tasks it
+/// started have finished; clients call it without waiting for the answer. There is no standing
+/// background loop, so an unused app costs nothing.
 /// </summary>
 public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 {
@@ -47,8 +45,6 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
         try
         {
-            await _executionManager.CheckAndStartTasksAsync(ct);
-
             var notificationWindowHours = _configuration.GetValue<int>("backgroundTasks:notificationWindowHours", 12);
             var cutoffDate = DateTime.UtcNow.AddHours(-notificationWindowHours);
 
@@ -77,8 +73,6 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
         try
         {
-            await _executionManager.CheckAndStartTasksAsync(ct);
-
             var tasks = await _taskService.GetAllTasksAsync(ct);
             var result = tasks.Select(MapToResponse).ToList();
             return new OkObjectResult(result);
@@ -100,8 +94,6 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
             {
                 return new BadRequestObjectResult(PlatformErrors.Body(PlatformErrors.InvalidTaskId, "The task id is not a valid GUID."));
             }
-
-            await _executionManager.CheckAndStartTasksAsync(ct);
 
             var task = await _taskService.GetTaskStatusAsync(taskId, ct);
 
@@ -184,7 +176,8 @@ public sealed class BackgroundTaskEndpoints : IBackgroundTaskEndpoints
 
         try
         {
-            await _executionManager.CheckAndStartTasksAsync(ct);
+            // Not the request's token: a client that closes its tab must not cancel the tasks it started.
+            await _executionManager.CheckAndStartTasksAsync(CancellationToken.None);
             return new OkObjectResult(new { message = "Task check completed" });
         }
         catch (Exception ex)

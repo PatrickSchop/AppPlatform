@@ -66,14 +66,17 @@ causing duplicate processing.
 There is no standing worker process. A queued task (`New`/`Resumed`) is claimed and executed
 when something invokes a check:
 
-- **Polling drives it.** `GET /api/tasks`, `GET /api/tasks/{id}` and
-  `GET /api/tasks/notifications` each run a claim-and-execute pass before responding. A
-  frontend that polls for status is, by that same call, what makes the task progress.
+- **`POST /api/tasks/check` runs tasks.** It claims queued tasks, runs them, refills slots that come free,
+  and answers when they have finished. Call it without waiting for the answer. `TaskPoller` does so when
+  the app opens, when the user returns, after `createTask()`, with each slow refresh and while a task
+  stays queued.
+- **Reading never runs a task.** `GET /api/tasks`, `GET /api/tasks/{id}` and
+  `GET /api/tasks/notifications` answer at once, also while tasks run.
+- **After your own endpoint created or resumed a task**, call `expectTaskStart()` on the poller (Angular:
+  `BackgroundTaskService`, React: `useBackgroundTasks()`). Otherwise the task waits for the next refresh.
 - **A timer is the safety net**, not the primary path (`ScheduledTaskCheck`,
   `backgroundTasks:checkSchedule`, default every 5 minutes). It covers tasks nobody is
   watching -- created from `--migrate`, or abandoned after the app scaled to another instance.
-- **`POST /api/tasks/check`** exists for a caller that wants to nudge processing without
-  reading task state (a script, for example).
 
 Nothing here keeps the app "running" between invocations; each pass only does work while an
 HTTP call or the timer is already executing, so a Consumption-plan app still scales to zero
@@ -86,13 +89,9 @@ From the frontend, poll `GET /api/tasks/notifications` to receive tasks that hav
 ```javascript
 const tasks = await (await fetch('/api/tasks/notifications')).json();
 const myTask = tasks.find(t => t.id === taskId);
-console.log(myTask.progressPercent, myTask.status);
+console.log(myTask.completionPercentage, myTask.status);
 ```
 
-Task statuses:
-- `0` = New
-- `1` = Resumed
-- `2` = Completed
-- `32` = Failed
+The status is one of New, Resumed, NotStarted, Running, Paused, Completed and Failed.
 
 The platform automatically handles cancellation via HTTP context abort tokens.

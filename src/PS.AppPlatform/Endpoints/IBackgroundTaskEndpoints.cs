@@ -34,7 +34,7 @@ public interface IBackgroundTaskEndpoints
     Task<IActionResult> CreateAsync(HttpRequest request, CancellationToken ct = default);
 
     /// <summary>
-    /// Manually trigger task checking and execution.
+    /// Run queued tasks. Answers when the tasks it started have finished.
     /// POST /api/tasks/check
     /// </summary>
     Task<IActionResult> CheckAsync(HttpRequest request, CancellationToken ct = default);

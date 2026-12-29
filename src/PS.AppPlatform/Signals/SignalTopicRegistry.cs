@@ -12,7 +12,7 @@ public sealed class SignalTopicRegistry
 
     public SignalTopicRegistry(IEnumerable<SignalTopic> topics, TenancyMode mode)
     {
-        foreach (var topic in topics)
+        foreach (var topic in PlatformTopics.All.Concat(topics))
         {
             if (topic.Scope == SignalScope.User && mode == TenancyMode.None)
             {

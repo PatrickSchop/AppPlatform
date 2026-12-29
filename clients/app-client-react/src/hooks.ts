@@ -41,6 +41,8 @@ export function useBackgroundTasks() {
     runningTasks: tasks.filter((t: BackgroundTask) => t.status === 'Running'),
     hasRunningTasks: tasks.some((t: BackgroundTask) => t.status === 'Running'),
     refresh: () => poller.refresh(),
+    /** Call this after your own endpoint created or resumed a task. */
+    expectTaskStart: () => poller.expectTaskStart(),
     createTask: (
       taskType: string,
       taskData: unknown,

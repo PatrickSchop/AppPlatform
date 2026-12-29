@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
 using PS.AppPlatform.Data;
@@ -12,6 +13,12 @@ namespace PS.AppPlatform.Tasks;
 public class TaskExecutionManager<TContext> : ITaskExecutionManager
     where TContext : PlatformDbContext
 {
+    /// <summary>
+    /// After this time a check starts no more tasks, so that a long queue does not run into the function
+    /// timeout. The client asks again while tasks are queued.
+    /// </summary>
+    private static readonly TimeSpan RefillWindow = TimeSpan.FromMinutes(2);
+
     private readonly IBackgroundTaskManagementService _taskService;
     private readonly ITaskHandlerRegistry _handlerRegistry;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -34,12 +41,8 @@ public class TaskExecutionManager<TContext> : ITaskExecutionManager
     {
         _taskService = taskService;
         _handlerRegistry = handlerRegistry;
-        // IServiceScopeFactory, not IServiceProvider: CheckAndStartTasksAsync schedules
-        // ExecuteTaskAsync fire-and-forget, so it keeps running after the HTTP/timer
-        // invocation that triggered it returns and its DI scope is disposed. The factory is
-        // a framework singleton rooted at the container, safe to create fresh scopes from
-        // long after the invocation that resolved it has gone away; the scoped IServiceProvider
-        // itself would already be disposed by the time a queued Task.Run body runs.
+        // IServiceScopeFactory, not IServiceProvider: each task runs in a scope of its own, with
+        // its own tenant, not in the scope of the request that triggered the check.
         _scopeFactory = scopeFactory;
         _logger = logger;
         _dbContextFactory = dbContextFactory;
@@ -52,38 +55,54 @@ public class TaskExecutionManager<TContext> : ITaskExecutionManager
         _logger.LogInformation("TaskExecutionManager initialized with ID {ExecutionManagerId}", _identity.Id);
     }
 
+    /// <summary>
+    /// Runs queued tasks and returns when they have finished. Awaited, not detached: a detached task
+    /// raced against the end of the triggering invocation and could stall before it started.
+    /// </summary>
     public async Task CheckAndStartTasksAsync(CancellationToken ct = default)
     {
-        using var gateRelease = await _gate.AcquireAsync(ct);
+        await ClaimAndRunAsync(Stopwatch.StartNew(), ct);
+    }
 
+    private async Task ClaimAndRunAsync(Stopwatch elapsed, CancellationToken ct)
+    {
+        List<BackgroundTask> claimedTasks;
         try
         {
-            using var context = await _dbContextFactory.CreateDbContextAsync(ct);
-
-            var strategy = context.Database.CreateExecutionStrategy();
-            var claimedTasks = await strategy.ExecuteAsync(async () =>
+            // The gate covers the claim only. A second check on this instance can then start new
+            // tasks in the free slots while earlier tasks still run.
+            using (await _gate.AcquireAsync(ct))
             {
-                await ReclaimExpiredLeasesAsync(context, ct);
-                var tasks = await ClaimAndUpdateTasksAsync(context, ct);
-                return tasks;
-            });
-
-            // Awaited, not fire-and-forget: a detached Task.Run here used to race against the
-            // triggering HTTP/timer invocation tearing down (its DI scope disposing, and the
-            // Functions Worker's invocation-correlated logger going away under it), which
-            // could silently stall a claimed task before it ever started. Running the claimed
-            // batch inside this invocation removes that race entirely. Concurrency within the
-            // batch (bounded by maxConcurrentTasks) still comes from each task getting its own
-            // DI scope and running via Task.WhenAll; what changed is that the caller (the
-            // check endpoint or the timer) now waits for the batch instead of returning first.
-            // Nothing here keeps the app "running" between invocations -- there is still no
-            // standing loop, only work done inside an invocation that was already happening.
-            await Task.WhenAll(claimedTasks.Select(task => ExecuteTaskAsync(task, ct)));
+                claimedTasks = await ClaimTasksAsync(ct);
+            }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking and starting tasks");
+            return;
         }
+
+        await Task.WhenAll(claimedTasks.Select(async task =>
+        {
+            await ExecuteTaskAsync(task, ct);
+            if (elapsed.Elapsed < RefillWindow)
+            {
+                await ClaimAndRunAsync(elapsed, ct); // this task's slot is free for the next one
+            }
+        }));
+    }
+
+    /// <summary>Takes over expired leases and claims tasks for the free slots. Virtual for tests: it needs SQL Server.</summary>
+    internal virtual async Task<List<BackgroundTask>> ClaimTasksAsync(CancellationToken ct)
+    {
+        using var context = await _dbContextFactory.CreateDbContextAsync(ct);
+
+        var strategy = context.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await ReclaimExpiredLeasesAsync(context, ct);
+            return await ClaimAndUpdateTasksAsync(context, ct);
+        });
     }
 
     private async Task ReclaimExpiredLeasesAsync(TContext context, CancellationToken ct = default)
@@ -118,7 +137,7 @@ DECLARE @RunningCount INT = (
     SELECT COUNT(*)
     FROM [dbo].[BackgroundTasks]
     WHERE [ExecutionManagerId] = @ExecutionManagerId
-    AND [Status] = {(int)BackgroundTaskStatus.Running}
+    AND [Status] IN ({(int)BackgroundTaskStatus.NotStarted}, {(int)BackgroundTaskStatus.Running})
 );
 
 DECLARE @AvailableSlots INT = @MaxConcurrentTasks - @RunningCount;

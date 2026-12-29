@@ -70,13 +70,14 @@ The backend serves `/configuration.json` with this shape:
 
 ### API endpoints
 
-The platform expects four endpoints (all but the first require authentication):
+The platform expects these endpoints (all but the first require authentication):
 
 | Method | Path | Purpose |
 |--------|------|---------|
 | `GET` | `/configuration.json` | Configuration (public) |
 | `GET` | `/api/tasks` | List background tasks |
 | `POST` | `/api/tasks` | Create a background task |
+| `POST` | `/api/tasks/check` | Run queued tasks; the client does not wait for the answer |
 | `GET` | `/api/tasks/{id}` | Get task details |
 
 ### Imports

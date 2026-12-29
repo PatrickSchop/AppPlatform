@@ -101,6 +101,8 @@
                 const resp = await fetch(`${apiRoot}/notes/wordcount`, { method: 'POST' });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 const { taskId } = await resp.json();
+                // Runs the task. Not awaited: it answers when the task has finished.
+                fetch(`${apiRoot}/tasks/check`, { method: 'POST' }).catch(() => {});
                 pollTaskProgress(taskId);
             } catch (e) {
                 document.getElementById('taskError').textContent = `Error: ${e.message}`;
@@ -118,7 +120,7 @@
                     const task = tasks.find(t => t.id === taskId);
                     if (!task) return;
 
-                    const progress = task.progressPercent || 0;
+                    const progress = task.completionPercentage || 0;
                     statusDiv.innerHTML = `
                         <div class="loading" style="display:block">
                             <div>Progress: ${progress}%</div>
@@ -126,9 +128,9 @@
                         </div>
                     `;
 
-                    if (task.status === 2 || task.status === 32) { // Completed or Failed
+                    if (task.status === 'Completed' || task.status === 'Failed') {
                         clearInterval(pollInterval);
-                        statusDiv.innerHTML = task.status === 2 ? '<div class="success">Task complete!</div>' : '<div class="error">Task failed</div>';
+                        statusDiv.innerHTML = task.status === 'Completed' ? '<div class="success">Task complete!</div>' : '<div class="error">Task failed</div>';
                         await loadNotes();
                     }
                 } catch (e) {

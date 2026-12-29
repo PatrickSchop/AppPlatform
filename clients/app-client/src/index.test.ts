@@ -148,7 +148,7 @@ describe('TaskPoller', () => {
   });
 
   it('createTask POSTs to tasks under the API root', async () => {
-    const mockFetch = vi.fn(async () => json(({ id: 'task-123' })));
+    const mockFetch = vi.fn(async () => json(({ taskId: 'task-123' })));
 
     // api.root in configuration.json is '/api', and paths are relative to it.
     const api = new ApiClient({
@@ -330,6 +330,102 @@ describe('TaskPoller', () => {
     await poller.refresh();
 
     expect(mockFetch.mock.calls[0][0]).toBe('/api/tasks');
+    poller.stop();
+  });
+});
+
+describe('TaskPoller and tasks/check', () => {
+  const task = (status: BackgroundTask['status'], id = '1') =>
+    ({ id, status, createdDate: '2026-09-29' }) as BackgroundTask;
+
+  /** A fake server: counts the calls per path and answers GET tasks with the current list. */
+  function server(tasks: BackgroundTask[] = []) {
+    const state = { tasks, reads: 0, checks: 0 };
+    const mockFetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/tasks/check')) state.checks++;
+      else if (init.method === 'POST') return json({ taskId: 'new' });
+      else state.reads++;
+      return json(url.endsWith('/tasks/check') ? {} : state.tasks);
+    });
+    const api = new ApiClient({ baseUrl: '/api', fetch: mockFetch as any });
+    return { state, api };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('checks on start, and again with every slow refresh', async () => {
+    const { state, api } = server();
+    const poller = new TaskPoller({ api });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state).toMatchObject({ checks: 1, reads: 0 });
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(state).toMatchObject({ checks: 2, reads: 1 });
+    poller.stop();
+  });
+
+  it('does not wait for the check before it reads', async () => {
+    const reads: string[] = [];
+    const api = new ApiClient({
+      baseUrl: '/api',
+      fetch: vi.fn((url: string) => {
+        if (url.endsWith('/check')) return new Promise(() => {}); // a task that keeps running
+        reads.push(url);
+        return Promise.resolve(json([]));
+      }) as any,
+    });
+    const poller = new TaskPoller({ api });
+    await poller.refresh();
+    expect(reads).toEqual(['/api/tasks']);
+    poller.stop();
+  });
+
+  it('checks after creating a task and then polls quickly', async () => {
+    const { state, api } = server([task('Running')]);
+    const poller = new TaskPoller({ api });
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(poller.createTask('t', {})).resolves.toBe('new');
+    expect(state.checks).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(state.reads).toBe(3);
+    expect(state.checks).toBe(2); // reading a running task does not check
+    poller.stop();
+  });
+
+  it('checks again while a task stays queued, at most every 5 seconds', async () => {
+    const { state, api } = server([task('New')]);
+    const poller = new TaskPoller({ api });
+    poller.expectTaskStart();
+    await vi.advanceTimersByTimeAsync(0);
+    const before = state.checks;
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(state.checks - before).toBeGreaterThanOrEqual(2);
+    expect(state.checks - before).toBeLessThanOrEqual(3);
+    poller.stop();
+  });
+
+  it('checks when the tab becomes visible again', async () => {
+    const { state, api } = server();
+    const poller = new TaskPoller({ api });
+    await vi.advanceTimersByTimeAsync(0);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state).toMatchObject({ checks: 2, reads: 1 });
+    poller.stop();
+  });
+
+  it('does not check while canCheck is false', async () => {
+    const { state, api } = server();
+    const poller = new TaskPoller({ api, canCheck: () => false });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(state.checks).toBe(0);
     poller.stop();
   });
 });
