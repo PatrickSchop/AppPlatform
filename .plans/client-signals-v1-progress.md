@@ -3,7 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** P10 planner (`runs/P10/01-plan-a1`), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** P10 run 2 (`runs/P10/03-publish`), then run 2b (`04-exec-2b-a1`) and the final review, then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -24,8 +24,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P06 | done | e4591f4 | 97 / 312 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P07 | done | 952c6a0 | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P08 | done | 41a2b1d | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P09 | done | this commit | 97 / 319 / 129 / 57 / 25 | SPLIT into a (page, documents, local check), b (security review), c1 to c3 (repair of F1 to F3, record); one commit. Review record: [P09-review.md](client-signals-v1/P09-review.md). |
-| P10 | not started | | | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
+| P09 | done | f8063bc | 97 / 319 / 129 / 57 / 25 | SPLIT into a (page, documents, local check), b (security review), c1 to c3 (repair of F1 to F3, record); one commit. Review record: [P09-review.md](client-signals-v1/P09-review.md). |
+| P10 | publishing (run 2: branch only) |  | 97 / 319 / 129 / 57 / 25 | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
 
 ## Open points
 
@@ -153,3 +153,11 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   final code review: the settings table in docs/signals.md does not say that the table name `tables` is refused and
   that `tableServiceUri` and `connectionString` exclude each other. Publishing with `09-publish`. Cost:
   minimax-m3.1-flash, under 0.01 usd.
+- 2026-12-29: P09 published as f8063bc, CI passed. P10 planner `01-plan-a1` started.
+- 2026-12-29: P10 planner `01-plan-a1`: REORDER. The one final code review moves to before the push to main, and the
+  self-test runs once before it too. Corrections are in the step document, above all: the release notes no longer
+  advise to deploy the bicep again, because that wipes app settings set by hand. The planner's own gh, az and curl
+  calls were refused by its permission mode, so nothing live is checked yet.
+- 2026-12-29: P10 run 1 executor `02-exec-1-a1` COMPLETE: 0.4.0 everywhere, 0 warnings, 97 / 319 / 129 / 57 / 25,
+  template test passed. For the review: the added sentence in the Azure row of docs/signals.md misses a full stop
+  before it. Cost: minimax-m3.1-flash, 0.02 usd.

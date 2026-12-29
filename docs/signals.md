@@ -10,7 +10,7 @@ start.
 
 | Where | What |
 |---|---|
-| Azure | deploy `infra/app.bicep` with `signalsEnabled=true`, before the code. It creates the table and sets `signals__enabled` and `signals__tableServiceUri` |
+| Azure | deploy `infra/app.bicep` with `signalsEnabled=true`, before the code. It creates the table and sets `signals__enabled` and `signals__tableServiceUri` For an existing app, set these two settings by hand instead: deploying the bicep again replaces all app settings. |
 | Local development | in `appsettings.development.json`: `"signals": { "enabled": true, "connectionString": "UseDevelopmentStorage=true" }`. Azurite must run: signals use its table service (port 10002), and the Functions host its blob and queue services (10000, 10001). |
 
 | Situation | What happens |
@@ -73,9 +73,9 @@ have them off.
 | Setting | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | whether the app uses signals; when false, the other settings are ignored |
-| `tableServiceUri` | none | the table service of the app's storage account, read with the app's identity |
+| `tableServiceUri` | none | the table service of the app's storage account, read with the app's identity; not together with connectionString |
 | `connectionString` | none | development only: `UseDevelopmentStorage=true` |
-| `tableName` | `signals` | created when missing; 3 to 63 letters and digits, starting with a letter |
+| `tableName` | `signals` | created when missing; 3 to 63 letters and digits, starting with a letter; not tables, which Azure reserves |
 | `pollIntervalMs` | 250 | how often an instance with a waiting client looks for changes (50 to 10000) |
 | `waitSeconds` | 30 | how long one request waits (1 to 60) |
 

@@ -53,6 +53,34 @@ The GitHub Actions publish workflow enforces this by packing both projects in on
 
 ## Release History
 
+### 0.4.0
+
+Adds signals: a front-end hears within about a second that something changed ([signals.md](signals.md)). They are
+off by default, and an app that does not use them gets no table.
+
+**Breaking:**
+- The packages need .NET 10 and Entity Framework Core 10. Set `TargetFramework` to `net10.0`, and raise pinned 9.x
+  versions of Entity Framework Core and `Microsoft.AspNetCore.Authentication.JwtBearer` to 10.0.16 or later.
+- `GET /api/tasks*` no longer runs tasks; `POST /api/tasks/check` does. The 0.4.0 clients call it. A front-end
+  on an older client package never starts its tasks, so update the NuGet and npm packages together.
+- The task timer (`ScheduledTaskCheck`) is gone. Tasks run only while someone uses the app. Remove the package
+  `Microsoft.Azure.Functions.Worker.Extensions.Timer`, unless the app has its own timer, and the setting
+  `backgroundTasks__checkSchedule`.
+
+**Also changed:**
+- When the server refuses the selected tenant, the client reads the user's tenants again, with a growing pause between
+  tries. `onErrorCode` of `ApiClient` gets the request headers as a third argument.
+- `MultiTenantSample` no longer lists `CheckTasks` under `authentication:anonymousFunctions`. Remove it from an app that
+  copied it: the client sends its token.
+
+**To turn signals on in an existing app:** before you deploy code that registers a topic, add two app settings:
+`signals__enabled` = `true` and `signals__tableServiceUri` = `https://<app>storage.table.core.windows.net`. The app
+creates the table itself. Deploying `infra/app.bicep` again with `signalsEnabled=true` also works, but it replaces all
+app settings: pass the app's own parameters, and set again every setting that was added by hand.
+
+An app does not start when it registers a topic while signals are off, or when signals are on with a missing or invalid
+storage setting or table name. The error names the setting.
+
 ### 0.3.0
 
 Changes the response body of task and database endpoints: `error` is now a stable code (see `PlatformErrors`), not a sentence. This is a breaking change to response bodies, allowed in a 0.x minor per this policy. Also adds database health probing, shared UI (toast, `describeApiError`), `AddValidatedOptions<T>()`, `AddTenantDirectory<T>()`, typed client tokens, `platform.css`, in-repo app targets, and a free-offer alert.

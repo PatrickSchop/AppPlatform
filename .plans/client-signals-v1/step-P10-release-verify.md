@@ -18,9 +18,11 @@ times, not once at the end. Plan the runs in this order. An executor run takes a
 |---|---|---|---|
 | 1 | executor | A1, A2 | P09 is done |
 | 2 | publisher | A3: commit, push the branch, CI | run 1 is complete |
-| 3 | publisher | A4: push to `main`, deployment | CI is green |
+| 2b | executor | the self-test of C3 against the final client, before anything is deployed | run 2 is complete and CI is green |
+| 2c | code reviewer | the one final code review of the whole plan (`runs/FINAL/`); no second one follows after run 11 | run 2b passed |
+| 3 | publisher | A4: push to `main`, deployment | the review has no open `must` |
 | 4 | executor | A5: is the management app healthy; check 8 | the deployment ended, also when it failed |
-| 5 | publisher | B: release | run 4 printed `HEALTHY`, 0 tables and `PASSED` |
+| 5 | publisher | B: release | run 4 printed `HEALTHY`, 0 tables and `PASSED`, and both workflows of run 3 succeeded on `main` |
 | 6 | executor | C1 to C3: generate and build the app | the packages are published |
 | 7 | executor | C4 to C8: Azure, settings, deployment | run 6 is complete |
 | 8 | executor | checks 1 to 5 | run 7 is complete |
@@ -28,6 +30,10 @@ times, not once at the end. Plan the runs in this order. An executor run takes a
 | – | **controller** | **waits 90 minutes** (check 7) | run 9 is complete |
 | 10 | executor | check 7, part D | the wait is over |
 | 11 | status reviewer, then publisher | "Verify"; last commit | run 10 is complete |
+
+The final review comes before A4 (planner, 2026-12-29): a `must` found there costs one commit, after the release it
+costs a 0.4.1 and a second deployment. A `must` is repaired by an executor, CI runs again, and a status reviewer checks
+only the repair. A product change after B is reviewed as part of 0.4.1.
 
 If run 4 finds the management app unhealthy, "Rollback" comes next, and nothing is published.
 
@@ -80,6 +86,7 @@ is what was deployed.
 | `templates/content/tinyapp/.template.config/template.json` | the `defaultValue` `0.3.0` becomes `0.4.0` |
 | `templates/content/tinyapp/WebApp/package.json` | through `bash starters/sync-to-template.sh` |
 | `docs/versioning.md` | release notes |
+| `docs/signals.md` | three additions, see A1 |
 
 Commit b40bd56 did the same for 0.3.0; `git show b40bd56` is the pattern.
 
@@ -102,10 +109,25 @@ off by default, and an app that does not use them gets no table.
   `Microsoft.Azure.Functions.Worker.Extensions.Timer`, unless the app has its own timer, and the setting
   `backgroundTasks__checkSchedule`.
 
-**To turn signals on in an existing app:** deploy `infra/app.bicep` again with the app's own parameters plus
-`signalsEnabled=true`, before the code that registers a topic. An app that registers a topic while signals are off, or
-has them on without a storage setting, does not start; the error names the setting.
+**Also changed:**
+- When the server refuses the selected tenant, the client reads the user's tenants again, with a growing pause between
+  tries. `onErrorCode` of `ApiClient` gets the request headers as a third argument.
+- `MultiTenantSample` no longer lists `CheckTasks` under `authentication:anonymousFunctions`. Remove it from an app that
+  copied it: the client sends its token.
+
+**To turn signals on in an existing app:** before you deploy code that registers a topic, add two app settings:
+`signals__enabled` = `true` and `signals__tableServiceUri` = `https://<app>storage.table.core.windows.net`. The app
+creates the table itself. Deploying `infra/app.bicep` again with `signalsEnabled=true` also works, but it replaces all
+app settings: pass the app's own parameters, and set again every setting that was added by hand.
+
+An app does not start when it registers a topic while signals are off, or when signals are on with a missing or invalid
+storage setting or table name. The error names the setting.
 ```
+
+In `docs/signals.md`, in three table rows:
+- `| Azure | ...`, at the end of the second cell: ` For an existing app, set these two settings by hand instead: deploying the bicep again replaces all app settings.`
+- `tableServiceUri`, at the end of the last cell: `; not together with connectionString`
+- `tableName`, at the end of the last cell: `; not tables, which Azure reserves`
 
 **A2 (executor).** Run the .NET block, the client block and `bash templates/test-template.sh` (the last one in the
 background, with its output in a file). All must pass, with the test counts of P09. Then:
@@ -116,7 +138,7 @@ grep -rn '0\.3\.0' Directory.Build.props clients/*/package.json templates/conten
 ```
 
 **A3 (publisher).** Commit with the message `P10: release 0.4.0`, push the branch and wait for the `CI` run of the pull
-request, as in every step.
+request, as in every step. Stage files by name; `.plans/writer-skill-review.md` stays out.
 
 **A4 (publisher).** First write down the deployment to go back to. Then bring the commits to `main` without a merge
 commit. The push deploys the management app to production.
@@ -125,11 +147,15 @@ commit. The push deploys the management app to production.
 gh run list --workflow management-deploy.yaml --branch main --status success --limit 1 --json databaseId,headSha,createdAt
 # put databaseId and headSha in the report as OLD_RUN and OLD_SHA
 git fetch origin && git merge-base --is-ancestor origin/main client-signals-v1 && echo ok    # ok
+gh api repos/PatrickSchop/AppPlatform/environments/prod --jq '[.protection_rules[].type]'    # must not contain "required_reviewers"
 git push origin client-signals-v1:main
-gh run list --commit "$(git rev-parse HEAD)" --json databaseId,workflowName,status    # after some seconds: CI and Deploy Management
+gh run list --branch main --commit "$(git rev-parse HEAD)" --json databaseId,workflowName,event,status    # after some seconds: CI and Deploy Management, both event "push"
 gh run watch <id of Deploy Management> --exit-status
 gh run watch <id of CI> --exit-status
 ```
+
+If `prod` has required reviewers, do not push: `NEEDS_USER`. If `gh run watch` reaches the command limit, run it again;
+the template job alone may take 20 minutes.
 
 If the second command does not print `ok`, someone changed `main`: do not push. Report it; the planner has the branch
 rebased and CI repeated. If a workflow fails, report the failing job and its last lines. Run 4 follows in either case,
@@ -146,6 +172,15 @@ node $K/browser.mjs management https://psmanagement-api.azurewebsites.net      #
 `browser.mjs management` runs the deployed front-end but answers its API requests itself: the `az` user need not be a
 registered user of the management app, and no request reaches the production API. It proves that the task list is read
 every 30 seconds and that nothing calls `signals/wait`.
+
+If the second command prints no count, the `az` user may lack a data role. Use this management read instead, and do not
+type or print the subscription id (`az` fills it in):
+
+```bash
+T=$(az rest --method get --url "/subscriptions/{subscriptionId}/resourceGroups/Management/providers/Microsoft.Storage/storageAccounts/psmanagementstorage/tableServices/default/tables?api-version=2023-01-01" --query "value[].name" -o tsv) && echo "tables named signals: $(echo "$T" | tr -d '\r' | grep -cx signals)"    # 0
+```
+
+No count from either: `BLOCKED`; do not assume 0.
 
 - `UNHEALTHY`, or `FAILED` from the browser: do not publish. First run `management-health.sh 0.3.0`, which tells whether
   the old version still runs. If it prints `HEALTHY`, nothing was replaced: no rollback; the planner reads the failure of
@@ -186,8 +221,9 @@ Step 1 was not tried while planning, because trying it deploys.
 Only after run 4 passed completely. This cannot be undone.
 
 ```bash
-gh release create v0.4.0 --target main --title "0.4.0" --notes "Needs .NET 10. Signals; reading tasks no longer runs them; no task timer. See docs/versioning.md."
-gh run list --workflow publish.yaml --limit 1 --json databaseId,status      # after some seconds
+git fetch origin && [ "$(git rev-parse origin/main)" = "<SHA pushed in run 3>" ] && echo same    # same; otherwise stop
+gh release create v0.4.0 --target <SHA pushed in run 3> --title "0.4.0" --notes "Needs .NET 10. Signals; reading tasks no longer runs them; no task timer. See docs/versioning.md."
+gh run list --workflow publish.yaml --event release --limit 1 --json databaseId,status,displayTitle,createdAt      # after some seconds: 0.4.0, created just now
 gh run watch <id> --exit-status      # success
 ```
 
