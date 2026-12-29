@@ -225,20 +225,38 @@ With signals, a front-end hears within about a second that data changed. To turn
 2. Define a topic, for example in `Api/Topics.cs`:
 
    ```csharp
-   public static readonly SignalTopic Items = new("items", SignalScope.Tenant);
+   using PS.AppPlatform.Signals;
+
+   namespace TinyApp.Api;
+
+   public static class Topics
+   {
+       public static readonly SignalTopic Items = new("items", SignalScope.Tenant);
+   }
    ```
 
-3. Register it in `AppServiceBuilder.cs` with `services.AddSignalTopic(Topics.Items);`.
-4. After `SaveChangesAsync`, raise it: `await signals.RaiseAsync(Topics.Items, ct);`, with `ISignalPublisher signals`
-   from the constructor.
+3. Register it in `BuildServices` of `AppServiceBuilder.cs` with `services.AddSignalTopic(Topics.Items);`. The file
+   needs `using PS.AppPlatform.Signals;` and `using TinyApp.Api;`.
+4. In the class that saves the data, add `using PS.AppPlatform.Signals;` and the constructor parameter
+   `ISignalPublisher signals`. After `SaveChangesAsync`, raise the signal:
+   `await signals.RaiseAsync(Topics.Items, ct);`.
 5. In Azure, deploy `infra/app.bicep` with `signalsEnabled=true` before you deploy the code. It creates the table
    and sets the `signals__*` settings.
    For an app that is already deployed, set `signals__enabled` = `true` and `signals__tableServiceUri` =
    `https://<app>storage.table.core.windows.net` by hand instead: deploying the bicep again replaces all app settings.
    If you do deploy it again, pass all the app's own parameters, always include `signalsEnabled=true`, and set again
    every setting that was added by hand.
-6. In the front-end, reload on a signal: `onServerSignal('items', () => void this.load())` in the constructor of an
-   Angular component. While signals are off, this call throws.
+6. In the front-end, reload on a signal. In an Angular component, for example the example page:
+
+   ```typescript
+   import { onServerSignal } from '@patrickschop/app-client-angular';
+
+   constructor() {
+     onServerSignal('items', () => void this.ngOnInit());
+   }
+   ```
+
+   Call the method that loads your data. While signals are off, `onServerSignal` throws.
 
 See [signals.md](https://github.com/PatrickSchop/AppPlatform/blob/main/docs/signals.md) in the platform repository.
 

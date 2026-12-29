@@ -53,6 +53,20 @@ The GitHub Actions publish workflow enforces this by packing both projects in on
 
 ## Release History
 
+### 0.4.1
+
+Repairs three defects. The first and third were also in 0.3.0 and 0.4.0, the second in 0.4.0. Nothing is breaking
+compared with 0.4.0; coming from 0.3.0, read 0.4.0 below first.
+
+- `--migrate` of an app with tenant data failed on Azure SQL with a managed identity (error 18456), after it had
+  applied the migrations. The deployment stopped there. Update the packages and deploy again; the database is intact.
+- The README of a generated app now gives the complete code to turn signals on.
+- The template package left out `.gitignore`, `WebApp/.gitignore`, `WebApp/.npmrc`, `WebApp/.editorconfig` and
+  `WebApp/.prettierrc`. In an app generated before, add `WebApp/.npmrc` with the line
+  `@patrickschop:registry=https://npm.pkg.github.com`, and a `.gitignore` that lists `bin/`, `obj/`,
+  `local.settings.json` and, with a front-end, `node_modules/`, `dist/` and `.angular/`. Check that none of these was
+  committed.
+
 ### 0.4.0
 
 Adds signals: a front-end hears within about a second that something changed ([signals.md](signals.md)). They are

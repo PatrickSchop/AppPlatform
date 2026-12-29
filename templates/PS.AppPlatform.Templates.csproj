@@ -12,6 +12,8 @@
     <NoWarn>$(NoWarn);NU5128;NU5119</NoWarn>
     <EnableDefaultItems>false</EnableDefaultItems>
     <IsPackable>true</IsPackable>
+    <!-- Without this, pack drops files whose name starts with a dot, such as .npmrc. -->
+    <NoDefaultExcludes>true</NoDefaultExcludes>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**;content\**\node_modules\**;content\**\dist\**;content\**\.angular\**;content\**\.vs\**;content\**\.idea\**;content\**\local.settings.json;content\**\.env*;content\**\*.user;content\**\.DS_Store" />
     <Compile Remove="**\*" />
   </ItemGroup>
 
