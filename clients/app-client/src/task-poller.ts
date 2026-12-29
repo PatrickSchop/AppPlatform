@@ -1,4 +1,5 @@
 import { ApiClient } from './api-client.js';
+import type { SignalClient } from './signal-client.js';
 
 export interface BackgroundTask {
   id: string;
@@ -22,6 +23,13 @@ export interface TaskPollerOptions {
   autoStart?: boolean;
   /** Whether the server may be asked to run tasks now. False while nobody is signed in. */
   canCheck?: () => boolean;
+  /**
+   * With signals, tasks are read when they change, and the timer is only a slow safety net. A client with
+   * signals off is ignored: the poller then polls at its normal intervals.
+   */
+  signals?: SignalClient;
+  /** The interval of that safety net. Default 5 minutes. */
+  signalRefreshMs?: number;
 }
 
 /** A task that is still queued makes the poller ask again, at most this often. */
@@ -46,6 +54,11 @@ export class TaskPoller extends EventTarget {
   private running = false;
   private canCheck: () => boolean;
   private lastCheckAt = Number.NEGATIVE_INFINITY;
+  private pollAgain = false;
+  private signals: SignalClient | null;
+  private signalRefreshMs: number;
+  private unsubscribe: (() => void) | null = null;
+  private releaseHold: (() => void) | null = null;
 
   readonly tasks!: readonly BackgroundTask[];
 
@@ -57,6 +70,8 @@ export class TaskPoller extends EventTarget {
     this.expectTaskStartMs = options.expectTaskStartMs ?? 10000;
     this.currentIntervalMs = this.idleIntervalMs;
     this.canCheck = options.canCheck ?? (() => true);
+    this.signals = options.signals?.enabled ? options.signals : null;
+    this.signalRefreshMs = options.signalRefreshMs ?? 5 * 60 * 1000;
 
     Object.defineProperty(this, 'tasks', {
       get: () => this._tasks,
@@ -73,12 +88,16 @@ export class TaskPoller extends EventTarget {
   start(): void {
     this.running = true;
     this.check();
+    this.listen();
     if (this.pollTimer !== null) return;
+    this.updatePollingInterval();
     this.schedulePoll();
   }
 
   stop(): void {
     this.running = false;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
     if (this.pollTimer !== null) {
       clearTimeout(this.pollTimer);
       this.pollTimer = null;
@@ -87,6 +106,7 @@ export class TaskPoller extends EventTarget {
       clearTimeout(this.expectTaskStartTimer);
       this.expectTaskStartTimer = null;
     }
+    this.updateHold();
   }
 
   async refresh(): Promise<void> {
@@ -107,9 +127,10 @@ export class TaskPoller extends EventTarget {
       clearTimeout(this.expectTaskStartTimer);
     }
     this.expectTaskStartTimer = setTimeout(() => {
-      this.updatePollingInterval();
       this.expectTaskStartTimer = null;
+      this.updatePollingInterval();
     }, this.expectTaskStartMs);
+    this.updateHold();
   }
 
   async createTask(
@@ -149,12 +170,15 @@ export class TaskPoller extends EventTarget {
   }
 
   private async poll(): Promise<void> {
-    if (this.pollInFlight) return;
+    if (this.pollInFlight) {
+      this.pollAgain = true; // this read may have started before the change
+      return;
+    }
     this.pollInFlight = true;
 
     try {
       const reading = this.api.get<BackgroundTask[]>('tasks');
-      if (Date.now() - this.lastCheckAt >= this.idleIntervalMs) {
+      if (!this.signals?.available && Date.now() - this.lastCheckAt >= this.idleIntervalMs) {
         this.check();
       }
       const tasks = await reading;
@@ -171,13 +195,63 @@ export class TaskPoller extends EventTarget {
       this.errorCount++;
       const backoffMs = Math.min(1000 * Math.pow(2, this.errorCount), 5 * 60 * 1000);
       this.currentIntervalMs = backoffMs;
+      if (this.signals && this.pollTimer !== null) {
+        this.schedulePoll(); // the pending timer may have the slow interval
+      }
     } finally {
       this.pollInFlight = false;
+    }
+    if (this.pollAgain) {
+      this.pollAgain = false;
+      await this.poll();
     }
   }
 
   private updatePollingInterval(): void {
-    this.currentIntervalMs = this._tasks.some(isPending) ? this.activeIntervalMs : this.idleIntervalMs;
+    this.updateHold();
+    if (this.signals?.available) {
+      this.currentIntervalMs = this.signalRefreshMs;
+    } else {
+      this.currentIntervalMs = this._tasks.some(isPending) ? this.activeIntervalMs : this.idleIntervalMs;
+    }
+  }
+
+  private listen(): void {
+    const signals = this.signals;
+    if (!signals || this.unsubscribe) return;
+    const stopTopic = signals.subscribe('tasks', () => void this.poll());
+    // The signal client also calls the topic's listener on return, which reads the tasks.
+    const onReturn = () => {
+      this.check();
+      if (this.pollTimer === null) this.schedulePoll();
+    };
+    const onAvailability = () => {
+      this.updatePollingInterval();
+      this.schedulePoll();
+    };
+    signals.addEventListener('return', onReturn);
+    signals.addEventListener('availability', onAvailability);
+    this.unsubscribe = () => {
+      stopTopic();
+      signals.removeEventListener('return', onReturn);
+      signals.removeEventListener('availability', onAvailability);
+    };
+  }
+
+  /** Keeps the signal wait open while a task runs, also when the user looks at something else. */
+  private updateHold(): void {
+    const following = this.running && (this.expectTaskStartTimer !== null || this._tasks.some(isPending));
+    if (following) {
+      this.releaseHold ??= this.signals?.hold() ?? null;
+    } else {
+      this.releaseHold?.();
+      this.releaseHold = null;
+    }
+  }
+
+  /** The timer pauses while nobody looks. With signals that includes a visible tab nobody uses. */
+  private mayPoll(): boolean {
+    return this.signals?.available ? this.signals.present : this.isVisible;
   }
 
   private schedulePoll(): void {
@@ -186,7 +260,8 @@ export class TaskPoller extends EventTarget {
     }
     this.pollTimer = setTimeout(() => {
       this.pollTimer = null;
-      if (this.isVisible) {
+      if (this.mayPoll()) {
+        if (this.signals?.available) this.check(); // every slow refresh
         this.poll().finally(() => this.schedulePoll());
       }
     }, this.currentIntervalMs);
@@ -195,7 +270,8 @@ export class TaskPoller extends EventTarget {
   private handleVisibilityChange(): void {
     this.isVisible = !document.hidden;
     // A poller that was never started, or was stopped, must stay quiet when the tab comes back.
-    if (this.isVisible && this.running) {
+    // With signals, the `return` event does this.
+    if (this.isVisible && this.running && !this.signals) {
       this.check();
       this.poll().finally(() => {
         if (this.pollTimer === null && this.isVisible) {

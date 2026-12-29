@@ -6,6 +6,7 @@ export {
   useApi,
   useAuth,
   useBackgroundTasks,
+  useSignal,
   useApiQuery,
 } from './hooks';
 export type { UseApiQueryOptions, UseApiQueryResult } from './hooks';

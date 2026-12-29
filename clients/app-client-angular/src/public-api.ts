@@ -3,6 +3,7 @@ export * from './lib/background-task.service';
 export * from './lib/config.service';
 export * from './lib/auth-interceptor';
 export * from './lib/injection-tokens';
+export * from './lib/on-server-signal';
 export * from './lib/components/task-progress/task-progress.component';
 export * from './lib/tenant.service';
 export * from './lib/tenant.guard';

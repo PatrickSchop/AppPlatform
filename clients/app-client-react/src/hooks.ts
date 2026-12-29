@@ -1,4 +1,4 @@
-import { useSyncExternalStore, useCallback, useEffect, useState } from 'react';
+import { useSyncExternalStore, useCallback, useEffect, useRef, useState } from 'react';
 import type { AppConfig, PlatformApi, PlatformAuth, BackgroundTask } from '@patrickschop/app-client';
 import { usePlatformContext } from './context';
 
@@ -50,6 +50,22 @@ export function useBackgroundTasks() {
       requiresNotification?: boolean
     ) => poller.createTask(taskType, taskData, description, requiresNotification),
   };
+}
+
+/**
+ * Calls onChange when the topic changed on the server: once shortly after mounting, then after every
+ * change, and when the user returns to the tab. Load your data in it. The topic must be registered in
+ * the back-end (AddSignalTopic).
+ * Throws when the app has signals off (signals:enabled in the back-end).
+ */
+export function useSignal(topic: string, onChange: () => void): void {
+  const { signals } = usePlatformContext();
+  // The latest callback, so that a new function on every render does not subscribe again.
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
+  useEffect(() => signals.subscribe(topic, () => latest.current()), [signals, topic]);
 }
 
 export interface UseApiQueryOptions {

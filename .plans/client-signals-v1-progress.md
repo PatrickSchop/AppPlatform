@@ -3,7 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 8 of 11. **Next action:** P08 executor (`runs/P08/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 9 of 11. **Next action:** P09 planner (`runs/P09/01-plan-a1`), then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -22,8 +22,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P04 | done | 1b2e548 | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P05 | done | 22a8d33 | 97 / 312 / 88 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P06 | done | e4591f4 | 97 / 312 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P07 | done | this commit | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P08 | not started | | | |
+| P07 | done | 952c6a0 | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
+| P08 | done | this commit | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P09 | not started | | | |
 | P10 | not started | | | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
 
@@ -119,3 +119,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 - 2026-12-29: P06 published as e4591f4, CI passed. P07 executor `01-exec-a1` started.
 - 2026-12-29: P07 executor `01-exec-a1` COMPLETE: client tests 106 / 56 / 24. Cost: minimax-m3.1-flash, 0.01 usd.
 - 2026-12-29: P07 status review `02-verify` ACHIEVED.
+- 2026-12-29: P07 published as 952c6a0, CI passed. For the final review: the refresh on return is tested with one
+  topic only, and `SignalClient.dispose()` has no test of its own. P08 executor `01-exec-a1` started.
+- 2026-12-29: P08 executor `01-exec-a1` COMPLETE: client tests 115 / 57 / 25, Management web app 63 and starter 9
+  passed. Cost: minimax-m3.1-flash, 0.01 usd.
+- 2026-12-29: P08 status review `02-verify` ACHIEVED.

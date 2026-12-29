@@ -47,6 +47,19 @@ export class MyComponent {
 }
 ```
 
+### onServerSignal
+
+```typescript
+export class NotesComponent {
+  constructor() {
+    onServerSignal('notes', () => void this.load());
+  }
+}
+```
+
+Calls the listener when the topic changed on the server. See "Signals" in the README of
+`@patrickschop/app-client`.
+
 ### ConfigService
 
 ```typescript
@@ -60,6 +73,7 @@ const apiRoot = config.get('api.root');
 - `API_CLIENT` — typed as the structural `PlatformApi` interface, so `inject(API_CLIENT)` returns the platform's API client with no cast
 - `AUTH_CLIENT` — typed as the structural `PlatformAuth | null` interface; `null` when auth is not configured
 - `TASK_POLLER` — the background-task poller used by `BackgroundTaskService` (apps don't usually inject this directly; use the service)
+- `SIGNAL_CLIENT`: the signal client; components use `onServerSignal()`
 - `TENANT_SESSION`, `TENANT_SWITCHED` — the current tenant and the switch signal
 
 > **Why `PlatformApi` / `PlatformAuth` and not the classes?** `ApiClient` and `AuthClient` have

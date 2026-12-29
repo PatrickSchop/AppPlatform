@@ -90,7 +90,7 @@ import {
   resetConfigCache,    // () => void
   ApiClient,           // HTTP client with auth
   ApiError,            // Error subclass with status and body
-  TaskPoller,          // Background task polling with adaptive intervals
+  TaskPoller,          // Background tasks: follows signals, polls when they are off or fail
   SignalClient,        // Hears within about a second that something changed on the server
   AuthClient,          // MSAL wrapper
   createPlatformClient, // Convenience function to wire everything

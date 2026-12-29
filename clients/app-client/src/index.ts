@@ -83,7 +83,7 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
     enabled: config.signals?.enabled === true,
     canWait: () => signedIn() && (!tenancy || tenant?.state.status === 'selected'),
   });
-  const tasks = new TaskPoller({ api, autoStart: !tenancy, canCheck: signedIn });
+  const tasks = new TaskPoller({ api, autoStart: !tenancy, canCheck: signedIn, signals });
 
   if (tenancy) {
     const account = auth?.getAccount();
