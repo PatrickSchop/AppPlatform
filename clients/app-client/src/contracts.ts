@@ -28,3 +28,14 @@ export interface PlatformAuth {
   switchAccount(): Promise<void>;
   signOut(): Promise<void>;
 }
+
+/** What apps use of the signal client. */
+export interface PlatformSignals {
+  /**
+   * Calls the listener when the topic changed, and once shortly after subscribing. Returns the unsubscribe
+   * function. Throws when the app has signals off.
+   */
+  subscribe(topic: string, listener: () => void): () => void;
+  /** Keeps waiting while the user is away. Returns the release function. */
+  hold(): () => void;
+}

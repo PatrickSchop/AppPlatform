@@ -2,7 +2,8 @@ export { loadConfig, resetConfigCache, type AppConfig } from './config.js';
 export { ApiClient, ApiError, type ApiClientOptions } from './api-client.js';
 export { TaskPoller, type BackgroundTask, type TaskPollerOptions } from './task-poller.js';
 export { AuthClient, type AuthClientOptions, type AccountInfo } from './auth-client.js';
-export type { PlatformApi, PlatformAuth, AccountClaims } from './contracts.js';
+export { SignalClient, type SignalClientOptions } from './signal-client.js';
+export type { PlatformApi, PlatformAuth, PlatformSignals, AccountClaims } from './contracts.js';
 export {
   TenantSession,
   type TenantInfo,
@@ -24,6 +25,7 @@ import { loadConfig, type AppConfig } from './config.js';
 import { ApiClient } from './api-client.js';
 import { TaskPoller } from './task-poller.js';
 import { AuthClient } from './auth-client.js';
+import { SignalClient } from './signal-client.js';
 import { TenantSession } from './tenant-session.js';
 
 /**
@@ -36,6 +38,7 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
   auth: AuthClient | null;
   api: ApiClient;
   tasks: TaskPoller;
+  signals: SignalClient;
   tenant: TenantSession | null;
 }> {
   const config = await loadConfig(options?.configUrl);
@@ -75,6 +78,11 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
 
   // Polling waits for a selected tenant, or it would poll into 409s.
   const signedIn = () => !auth || auth.isSignedIn();
+  const signals = new SignalClient({
+    api,
+    enabled: config.signals?.enabled === true,
+    canWait: () => signedIn() && (!tenancy || tenant?.state.status === 'selected'),
+  });
   const tasks = new TaskPoller({ api, autoStart: !tenancy, canCheck: signedIn });
 
   if (tenancy) {
@@ -88,6 +96,7 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
 
     // Task lists are per tenant: follow the selection.
     tenant.addEventListener('change', () => {
+      signals.reset(); // versions belong to a tenant
       if (tenant!.state.status === 'selected') {
         tasks.start();
         void tasks.refresh();
@@ -102,5 +111,5 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
     }
   }
 
-  return { config, auth, api, tasks, tenant };
+  return { config, auth, api, tasks, signals, tenant };
 }

@@ -51,7 +51,7 @@ function fakeServer(config: Record<string, unknown>, tenants: unknown) {
 const multi = { api: { root: '/api' }, tenancy: { mode: 'Multi', header: 'X-Tenant-Id' } };
 const registered = (...tenants: unknown[]) => ({ registered: true, displayName: 'P', tenants });
 
-const created: Array<{ tasks: { stop(): void } }> = [];
+const created: Array<{ tasks: { stop(): void }; signals: { dispose(): void } }> = [];
 const make = async () => {
   const client = await createPlatformClient();
   created.push(client);
@@ -64,7 +64,7 @@ describe('createPlatformClient with tenancy', () => {
     localStorage.clear();
   });
   afterEach(() => {
-    created.splice(0).forEach(c => c.tasks.stop());
+    created.splice(0).forEach(c => { c.tasks.stop(); c.signals.dispose(); });
     vi.restoreAllMocks();
   });
 
@@ -122,6 +122,35 @@ describe('createPlatformClient with tenancy', () => {
     expect(server.to('/api/tasks')[1].headers.get('X-Tenant-Id')).toBe(B.tenantId);
   });
 
+  it('waits for signals only with a selected tenant, and asks again for another tenant', async () => {
+    const server = fakeServer({ ...multi, signals: { enabled: true } }, registered(A, B));
+    const { tenant, signals } = await make();
+    const waits = () => server.calls.filter(c => c.url.includes('/api/signals/wait'));
+    signals.subscribe('notes', () => {});
+    await vi.waitFor(() => expect(tenant!.state.status).toBe('selecting'));
+    expect(waits()).toHaveLength(0);
+
+    tenant!.select(A.tenantId);
+    await vi.waitFor(() => expect(waits()).toHaveLength(1));
+    expect(waits()[0].headers.get('X-Tenant-Id')).toBe(A.tenantId);
+
+    tenant!.select(B.tenantId);
+    await vi.waitFor(() => expect(waits()[waits().length - 1].headers.get('X-Tenant-Id')).toBe(B.tenantId));
+  });
+
+  it.each([
+    ['missing', {}],
+    ['false', { signals: { enabled: false } }],
+  ])('has signals off when signals.enabled is %s, and never calls the wait endpoint', async (_, config) => {
+    const server = fakeServer({ ...multi, ...config }, registered(A));
+    const { tenant, signals, tasks } = await make();
+    await vi.waitFor(() => expect(tenant!.state.status).toBe('selected'));
+    await tasks.refresh();
+
+    expect(() => signals.subscribe('notes', () => {})).toThrow(/signals:enabled/);
+    expect(server.calls.filter(c => c.url.includes('/signals/'))).toHaveLength(0);
+  });
+
   it('goes back to the picker when the server says a tenant is required, and stops polling', async () => {
     const server = fakeServer(multi, registered(A, B));
     const { tenant, api } = await make();
@@ -173,7 +202,7 @@ describe('createPlatformClient storage keys', () => {
     localStorage.clear();
   });
   afterEach(() => {
-    created.splice(0).forEach(c => c.tasks.stop());
+    created.splice(0).forEach(c => { c.tasks.stop(); c.signals.dispose(); });
     vi.restoreAllMocks();
   });
 

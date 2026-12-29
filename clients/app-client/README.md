@@ -91,10 +91,29 @@ import {
   ApiClient,           // HTTP client with auth
   ApiError,            // Error subclass with status and body
   TaskPoller,          // Background task polling with adaptive intervals
+  SignalClient,        // Hears within about a second that something changed on the server
   AuthClient,          // MSAL wrapper
   createPlatformClient, // Convenience function to wire everything
 } from '@patrickschop/app-client';
 ```
+
+## Signals
+
+`createPlatformClient()` returns `signals`. Subscribe to a topic that the back-end registered:
+
+```typescript
+const stop = signals.subscribe('notes', () => void loadNotes());
+```
+
+The listener is called once shortly after subscribing, after every change, and when the user returns to the
+tab. A signal carries no data, and several quick changes may arrive as one: read the current data in the
+listener.
+
+Signals are off by default. `subscribe()` then throws an error, so that a page never waits for updates that cannot
+come. Turn them on in the back-end with `signals:enabled`; `/configuration.json` passes that on to the client.
+
+One request waits for all topics. It stops while the tab is hidden, and 5 minutes after the last activity.
+`signals.hold()` keeps it open, for example while a job runs; call the function it returns when the job ends.
 
 ## Waiting for the database
 
