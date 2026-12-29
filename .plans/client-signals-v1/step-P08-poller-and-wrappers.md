@@ -2,6 +2,9 @@
 
 **Depends on:** P07.
 **Container plan:** D3, D8, A4, A5.
+**Start patch:** `runs/P08/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers the `src` folders of the three packages. Their `README.md` files (task 5) are not in it.
+**Planner:** not needed.
 **Approval needed:** no.
 
 ## Goal
@@ -11,6 +14,10 @@ The task list follows signals instead of a poll every second. A refresh every 5 
 When signals are off, it ignores the signal client and polls exactly as after P05. When they are on but keep
 failing (503), it falls back to the same intervals until a wait succeeds. Angular and React apps get a one-line
 subscription, which throws when signals are off.
+
+## Risks
+
+None.
 
 ## Files
 

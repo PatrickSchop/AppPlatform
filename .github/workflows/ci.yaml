@@ -37,6 +37,15 @@ jobs:
 
       - run: dotnet restore AppPlatform.slnx
       - run: dotnet build AppPlatform.slnx --configuration Release --no-restore
+
+      # The signal tests need Azurite's table service; in CI they fail, not skip, without it.
+      - name: Start Azurite
+        run: |
+          npm install -g azurite
+          azurite-table --silent --skipApiVersionCheck --location "$RUNNER_TEMP/azurite" &
+          for _ in $(seq 30); do nc -z 127.0.0.1 10002 && exit 0; sleep 1; done
+          echo "Azurite did not start" >&2; exit 1
+
       - run: dotnet test AppPlatform.slnx --configuration Release --no-build --logger trx
 
       - name: Lint bicep

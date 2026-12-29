@@ -2,6 +2,9 @@
 
 **Depends on:** P06.
 **Container plan:** D3, D8, A4.
+**Start patch:** `runs/P07/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers `clients/app-client/src`. `clients/app-client/README.md` (task 5) is not in it.
+**Planner:** not needed.
 **Approval needed:** no.
 
 ## Goal
@@ -14,6 +17,10 @@ client as `signals`.
 
 The client is on only when `/configuration.json` says `signals.enabled: true`; a missing value means off (D8).
 When it is off, `subscribe()` throws an error that names the setting, and nothing calls the wait endpoint.
+
+## Risks
+
+None.
 
 ## Files
 

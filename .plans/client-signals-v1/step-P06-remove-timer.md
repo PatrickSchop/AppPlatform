@@ -2,6 +2,10 @@
 
 **Depends on:** P05.
 **Container plan:** D6.
+**Start patch:** `runs/P06/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers packages, project files and the function. Not in it: `infra/app.bicep`, the two README files,
+the documentation (tasks 2 and 3) and `templates/test-template.sh` (task 4).
+**Planner:** not needed.
 **Approval needed:** no. A deployed app keeps its old `backgroundTasks__checkSchedule` setting until its next
 bicep deployment. Nothing reads it any more.
 
@@ -9,6 +13,10 @@ bicep deployment. Nothing reads it any more.
 
 `ScheduledTaskCheck`, its package, its setting and every text that calls it a safety net are gone. Tasks run
 only while someone uses the app. An app that must run work unattended adds its own trigger.
+
+## Risks
+
+None.
 
 ## Files
 

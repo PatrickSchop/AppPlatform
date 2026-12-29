@@ -2,6 +2,10 @@
 
 **Depends on:** P04.
 **Container plan:** D5, D6, D8, A5.
+**Start patch:** `runs/P05/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers the code and the tests. Not in it: the class summary of `BackgroundTaskEndpoints.cs` and the
+comment in `IBackgroundTaskEndpoints.cs` (task 4), the samples (task 9) and the documentation (task 10).
+**Planner:** not needed.
 **Approval needed:** no.
 
 ## Goal
@@ -15,6 +19,10 @@ the host starts.
 
 This breaks older client packages (D5, accepted). It also repairs what the old poll hid: items 2, 3 and 4
 under "Choices and deviations" in the README. The timer still exists after this step; P06 removes it.
+
+## Risks
+
+None.
 
 ## Files
 

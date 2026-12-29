@@ -2,6 +2,9 @@
 
 **Depends on:** P03.
 **Container plan:** D1, D8, Steps (P04).
+**Start patch:** `runs/P04/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers infra, samples, template and documentation.
+**Planner:** not needed.
 **Approval needed:** no. Nothing is deployed; the bicep is only compiled.
 
 ## Goal
@@ -10,6 +13,10 @@
 signals on, locally through Azurite, and show the pattern: register a topic, raise it after the commit. The
 `tinyapp` template and the management app leave signals off. The template therefore registers and raises no topic,
 because a registered topic would stop its host (D8); its README says how to turn signals on.
+
+## Risks
+
+None.
 
 ## Files
 

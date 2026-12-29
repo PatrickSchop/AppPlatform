@@ -3,9 +3,9 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 2 of 11. **Next action:** consistency review of the
-plan (`runs/DETAIL/06-review`), then P02 (`runs/P02/01-exec-a1`, level light) and on to P10 without stopping (approved by
-the operator on 2026-12-29, container plan D10).
+**Updated:** 2026-12-29. **Tasks done:** 3 of 11. **Next action:** P03 executor
+(`runs/P03/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
 all changes up to that step). Per step, make `runs/<ID>/start.patch` from it, let the executor apply, complete and test
@@ -18,7 +18,7 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 |---|---|---|---|---|
 | P01 | done | this commit | - (no product code) | **D3 confirmed.** Results: [P01-results.md](client-signals-v1/P01-results.md). Planner SPLIT into 6 executor runs, all standard, all attempt 1; review `08-verify` ACHIEVED. Azure resources deleted. |
 | P01b | done | this commit | 97 / 251 / not run / not run / not run (CI runs the clients) | .NET 10. Executor `01-exec-a1` (standard, from start.patch) COMPLETE; planner skipped; review `03-verify-a2` ACHIEVED. |
-| P02 | not started | | | |
+| P02 | done | this commit | 97 / 283 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P03 | not started | | | |
 | P04 | not started | | | |
 | P05 | not started | | | |
@@ -79,3 +79,12 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   also changed during that run (plugin commit 63a1597). Retried as `03-verify-a2`.
 - 2026-12-29: the plugin's process changed: attempt 1 is `light`, steps with a `start.patch` apply it, and the plan needs a
   consistency review (process §5.6). That review runs after P01b is published and before P02.
+- 2026-12-29: P01b published, see the P01b row; the draft pull request has its CI run.
+- 2026-12-29: consistency review (`runs/DETAIL/06-review`) COMPLETE: the patches of P02 to P08 apply in order and agree with
+  the documents; five notes on what a patch leaves out were corrected. Cost: opus, 2.10 usd. The report file was
+  overwritten by the closing message; the full text is in the session of that run. P02 executor `01-exec-a1` (light) started.
+- 2026-12-29: P02 executor `01-exec-a1` COMPLETE: 0 warnings, tests 97 / 283, 0 skipped. Cost: minimax-m3.1-flash, 0.03 usd.
+- 2026-12-29: P02 status review `02-verify` ACHIEVED. The reviewer finished in 5 minutes, then the process hung until the
+  hard limit and saved no report; the controller took the unchanged text from the session. Cost: minimax-m3.1-flash, 0.04 usd.
+  Cause: a recursive search through `.plans/client-signals-v1/runs/`, with the large scratch copies, went on in the
+  background. Prompts now forbid that. The same cause overwrote the report of `06-review`.

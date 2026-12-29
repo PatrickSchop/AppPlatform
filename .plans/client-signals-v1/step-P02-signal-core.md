@@ -2,6 +2,10 @@
 
 **Depends on:** P01b (and P01, with D3 confirmed).
 **Container plan:** D1, D2, D8, A1, A2.
+**Start patch:** `runs/P02/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. Two files are not in it: add the `Azure.Data.Tables` line to `Directory.Packages.props` (task 1) and the
+Azurite step to `.github/workflows/ci.yaml` (task 7).
+**Planner:** not needed.
 **Approval needed:** no.
 
 ## Goal
@@ -25,6 +29,10 @@ then compares them with the stored ones, so a change between two waits is found.
 reads a single marker row every 250 ms; only when that row changed does it read the topics somebody waits
 for. The writer stores the topic first and the marker second. Do not change either order. Clients on the same
 instance are woken only after a successful write.
+
+## Risks
+
+None.
 
 ## Files
 

@@ -2,6 +2,9 @@
 
 **Depends on:** P02.
 **Container plan:** D3, D4, D8, A3.
+**Start patch:** `runs/P03/start.patch`, the tested code of this step. Apply it, then complete and test it; do not type the
+code below again. It covers the code and the tests. The documentation and the change to `templates/test-template.sh` are not in it.
+**Planner:** not needed.
 **Approval needed:** no.
 
 ## Goal
@@ -29,6 +32,10 @@ The endpoint must never touch SQL: waiting clients would keep a serverless datab
 **Do not rename the function `GetSignals`.** `StaticContent` has the catch-all route `{*path}`, and the Functions host
 gives it precedence over a GET function whose name sorts after `StaticContent`. As `WaitForSignals` the endpoint answered
 with the front-end's HTML page, status 200, while all unit tests passed. Found by running two local hosts.
+
+## Risks
+
+None.
 
 ## Files
 

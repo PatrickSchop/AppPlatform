@@ -87,7 +87,7 @@ curl -s --retry 30 --retry-delay 2 --retry-all-errors http://localhost:7071/api/
 
 | Step | Document | Outcome | Approval |
 |---|---|---|---|
-| P01 | [step-P01-measure-waits.md](step-P01-measure-waits.md) | Measured cost and behaviour of waiting requests on Y1; D3 confirmed or stopped | **yes**: creates and deletes Azure resources |
+| P01 | [step-P01-measure-waits.md](step-P01-measure-waits.md) | Measured cost and behaviour of waiting requests on Y1; D3 confirmed or stopped | given; done |
 | P01b | [step-P01b-dotnet10.md](step-P01b-dotnet10.md) | Everything builds and tests on .NET 10 with matching packages | no |
 | P02 | [step-P02-signal-core.md](step-P02-signal-core.md) | Publisher, hub and table transport; off by default, with start-up checks; two hosts signal each other on Azurite | no |
 | P03 | [step-P03-wait-endpoint.md](step-P03-wait-endpoint.md) | `GET /api/signals/wait`, scoping tests, the state in `/configuration.json` | no |
