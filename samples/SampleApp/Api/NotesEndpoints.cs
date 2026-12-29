@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using SampleApp.Data;
 using SampleApp.Tasks;
 using PS.AppPlatform.Data;
+using PS.AppPlatform.Signals;
 using PS.AppPlatform.Tasks;
 
 namespace SampleApp.Api;
 
-public class NotesEndpoints(IDbContextFactory<AppDbContext> factory, IBackgroundTaskService service)
+public class NotesEndpoints(IDbContextFactory<AppDbContext> factory, IBackgroundTaskService service, ISignalPublisher signals)
 {
     public async Task<IActionResult> GetAllAsync(HttpRequest req, CancellationToken ct)
     {
@@ -28,6 +29,7 @@ public class NotesEndpoints(IDbContextFactory<AppDbContext> factory, IBackground
         await using var db = await factory.CreateDbContextAsync(ct);
         db.Notes.Add(note);
         await db.SaveChangesAsync(ct);
+        await signals.RaiseAsync(Topics.Notes, ct);
 
         return new OkObjectResult(note);
     }

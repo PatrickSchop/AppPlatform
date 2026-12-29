@@ -43,6 +43,12 @@ for tenancy in none single multi; do
     fail "template markers were left in the generated app"
   fi
 
+  # Signals are off in a generated app: a registered topic would stop the host. The README says how to turn them on.
+  lacks "$app/AppServiceBuilder.cs" AddSignalTopic
+  lacks "$app/appsettings.json" '"signals"'
+  lacks "$app/appsettings.development.json" '"signals"'
+  has "$app/README.md" "signalsEnabled=true"
+
   csproj="$app/TT$tenancy.csproj"
   if [ "$tenancy" = none ]; then
     absent "$app/Manifest.cs"; absent "$app/Data/Item.cs"; absent "$app/Api"; absent "$app/Database/Scripts/110_CreateItems.sql"
@@ -115,6 +121,7 @@ app="$work/angular"
 dotnet new tinyapp -n "TTangular" -o "$(native "$app")" --frontend angular --azure-app-name ttangular   --platform-version "$platform" --skipRestore true --debug:custom-hive "$hive" >/dev/null
 exists "$app/WebApp/package.json"; exists "$app/WebApp/src/app/app.config.ts"; exists "$app/WebApp/public/configuration.json"
 has "$app/WebApp/public/configuration.json" "TTangular"
+if grep -rq onServerSignal "$app/WebApp/src"; then fail "the generated WebApp subscribes to a signal, but signals are off"; fi
 has "$app/WebApp/package.json" "\"@patrickschop/app-client-angular\": \"^"
 lacks "$app/WebApp/package.json" "file:"
 lacks "$app/WebApp/package.json" signalr

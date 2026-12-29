@@ -2,11 +2,12 @@
 using Microsoft.Extensions.Logging;
 using SampleApp.Data;
 using PS.AppPlatform.Data;
+using PS.AppPlatform.Signals;
 using PS.AppPlatform.Tasks;
 
 namespace SampleApp.Tasks;
 
-public class WordCountTaskHandler(IDbContextFactory<AppDbContext> factory)
+public class WordCountTaskHandler(IDbContextFactory<AppDbContext> factory, ISignalPublisher signals)
     : ITaskHandler<WordCountTaskData>
 {
     public async Task HandleAsync(BackgroundTask task, WordCountTaskData data,
@@ -24,6 +25,7 @@ public class WordCountTaskHandler(IDbContextFactory<AppDbContext> factory)
         }
 
         await db.SaveChangesAsync(ct);
+        await signals.RaiseAsync(Topics.Notes, ct);
         await context.CompleteAsync();
     }
 }

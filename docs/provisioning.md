@@ -40,10 +40,13 @@ An app that uses the registry (`--tenancy single|multi`) also passes the managem
 audience, which become its `tenancy__management__*` app settings:
 `--parameters appName=<app> managementUrl=https://<management app>.azurewebsites.net managementAudience=api://<PS Apps API client id>`.
 
+An app that uses signals also passes `signalsEnabled=true`. Without it the app has no signals table, and an app that
+registers a signal topic does not start.
+
 The deployment creates, all inside `<AppName>`:
 - User-assigned managed identity (`id-<app>`)
 - Storage account (`<app>storage`) with a blob container (`web-<app>`) for SPA static
-  content and this app's own `AzureWebJobsStorage`
+  content and this app's own `AzureWebJobsStorage`; with `signalsEnabled=true` also a table (`signals`)
 - Function App (`<app>-api`)
 - Role assignments for managed identity access
 

@@ -4,11 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using MultiTenantSample.Data;
 using MultiTenantSample.Tasks;
 using PS.AppPlatform.Data;
+using PS.AppPlatform.Signals;
 using PS.AppPlatform.Tasks;
 
 namespace MultiTenantSample.Api;
 
-public class ProjectsEndpoints(IDbContextFactory<AppDbContext> factory, IBackgroundTaskService taskService)
+public class ProjectsEndpoints(IDbContextFactory<AppDbContext> factory, IBackgroundTaskService taskService, ISignalPublisher signals)
 {
     public async Task<IActionResult> GetAllAsync(HttpRequest req, CancellationToken ct)
     {
@@ -33,6 +34,7 @@ public class ProjectsEndpoints(IDbContextFactory<AppDbContext> factory, IBackgro
         await using var db = await factory.CreateDbContextAsync(ct);
         db.Projects.Add(project);
         await db.SaveChangesAsync(ct);
+        await signals.RaiseAsync(Topics.Projects, ct);
 
         return new OkObjectResult(project);
     }

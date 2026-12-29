@@ -34,6 +34,9 @@ param managementUrl string = ''
 @description('Audience of the management app API, api://<client id of PS Apps API>. Set together with managementUrl.')
 param managementAudience string = ''
 
+@description('Set to true for an app that uses signals: creates their table and sets the signals__* settings. Leave false for an app that registers no signal topic.')
+param signalsEnabled bool = false
+
 // Where an app that uses the registry finds it (tenancy:directory = management).
 var tenancySettings = empty(managementUrl) ? [] : [
   {
@@ -43,6 +46,19 @@ var tenancySettings = empty(managementUrl) ? [] : [
   {
     name: 'tenancy__management__audience'
     value: managementAudience
+  }
+]
+
+// Signals between the instances of this app (PS.AppPlatform, "signals" settings): on with their
+// table, or off without it. The table is read and written with the app's identity (tableDataRole).
+var signalsSettings = !signalsEnabled ? [] : [
+  {
+    name: 'signals__enabled'
+    value: 'true'
+  }
+  {
+    name: 'signals__tableServiceUri'
+    value: 'https://${storageAccount.name}.table.${environment().suffixes.storage}'
   }
 ]
 
@@ -129,6 +145,10 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2021-06-01' = {
 
 resource blobContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2021-06-01' = {
   name: '${storageAccount.name}/default/web-${appName}'
+}
+
+resource signalsTable 'Microsoft.Storage/storageAccounts/tableServices/tables@2021-06-01' = if (signalsEnabled) {
+  name: '${storageAccount.name}/default/signals'
 }
 
 // Consumption plan for Functions
@@ -219,7 +239,7 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
           name: 'backgroundTasks__checkSchedule'
           value: '0 */5 * * * *'
         }
-      ], tenancySettings)
+      ], tenancySettings, signalsSettings)
     }
   }
 }

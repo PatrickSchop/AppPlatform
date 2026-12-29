@@ -3,8 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 4 of 11. **Next action:** P04 executor
-(`runs/P04/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 5 of 11. **Next action:** P05 executor (`runs/P05/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -19,8 +18,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P01 | done | this commit | - (no product code) | **D3 confirmed.** Results: [P01-results.md](client-signals-v1/P01-results.md). Planner SPLIT into 6 executor runs, all standard, all attempt 1; review `08-verify` ACHIEVED. Azure resources deleted. |
 | P01b | done | this commit | 97 / 251 / not run / not run / not run (CI runs the clients) | .NET 10. Executor `01-exec-a1` (standard, from start.patch) COMPLETE; planner skipped; review `03-verify-a2` ACHIEVED. |
 | P02 | done | dcbe506 | 97 / 283 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P03 | done | this commit | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; `05-exec-a2` repaired a race in `SignalHub` from P02; review `06-verify-a2` ACHIEVED. |
-| P04 | not started | | | |
+| P03 | done | ccb612e | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; `05-exec-a2` repaired a race in `SignalHub` from P02; review `06-verify-a2` ACHIEVED. |
+| P04 | done | this commit | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P05 | not started | | | |
 | P06 | not started | | | |
 | P07 | not started | | | |
@@ -103,3 +102,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   and ten runs of both projects at once without a failure. Cost: minimax-m3.1-flash, 0.01 usd (planner: opus).
 - 2026-12-29: P03 status review `06-verify-a2` ACHIEVED. For P09: `signals:waitSeconds` may be 1 to 60; 30 is the default, not a
   hard limit. Cost: minimax-m3.1-flash, 0.01 usd.
+- 2026-12-29: P03 published as ccb612e, CI run 52511943659 passed. P04 executor `01-exec-a1` started.
+- 2026-12-29: P04 executor `01-exec-a1` COMPLETE: tests 97 / 304, bicep and template test as expected. Cost:
+  minimax-m3.1-flash, 0.02 usd.
+- 2026-12-29: P04 status review `02-verify` ACHIEVED. A sample deployed without `signalsEnabled=true` does not start,
+  as D8 says.

@@ -209,6 +209,34 @@ an hour, resumes in up to a minute). See
 [provisioning](https://github.com/PatrickSchop/AppPlatform/blob/main/docs/provisioning.md)
 in the platform repository.
 
+## Signals (off by default)
+
+With signals, a front-end hears within about a second that data changed. To turn them on:
+
+1. In `appsettings.development.json`, add this section. It needs Azurite's table service on your machine.
+
+   ```json
+   "signals": {
+     "enabled": true,
+     "connectionString": "UseDevelopmentStorage=true"
+   }
+   ```
+
+2. Define a topic, for example in `Api/Topics.cs`:
+
+   ```csharp
+   public static readonly SignalTopic Items = new("items", SignalScope.Tenant);
+   ```
+
+3. Register it in `AppServiceBuilder.cs` with `services.AddSignalTopic(Topics.Items);`.
+4. After `SaveChangesAsync`, raise it: `await signals.RaiseAsync(Topics.Items, ct);`, with `ISignalPublisher signals`
+   from the constructor.
+5. In Azure, deploy `infra/app.bicep` with `signalsEnabled=true` before you deploy the code. It creates the table
+   and sets the `signals__*` settings.
+
+An app that registers a topic while signals are off, or turns them on without storage, does not start. The error
+names the setting.
+
 <!--#if (TenancyEnabled)-->
 ## Tenancy
 
