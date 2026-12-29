@@ -13,8 +13,9 @@ const LIMIT_MS = 8 * 60_000;
 const LATE_MS = 5_000;
 const headers = { Authorization: `Bearer ${process.env.APP_TOKEN}`, 'X-Tenant-Id': tenant, 'Content-Type': 'application/json' };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const call = async (path, init = {}) => {
-  const res = await fetch(`${base}/api/${path}`, { ...init, headers });
+const waitBase = process.env.WAIT_BASE ?? base; // the waiting clients may use another host than the changes
+const call = async (path, init = {}, host = base) => {
+  const res = await fetch(`${host}/api/${path}`, { ...init, headers });
   if (!res.ok) throw new Error(`${path.split('?')[0]}: HTTP ${res.status}`);
   const instance = res.headers.get('x-check-instance');
   if (!instance) throw new Error('no X-Check-Instance header: is this the verification app?');
@@ -29,7 +30,7 @@ const follow = async client => {
   while (running) {
     try {
       client.since = performance.now();
-      const answer = await call(`signals/wait?topic=items:${client.version}`);
+      const answer = await call(`signals/wait?topic=items:${client.version}`, {}, waitBase);
       instances.add(answer.instance);
       if (answer.body) {
         client.version = answer.body.topics.items;

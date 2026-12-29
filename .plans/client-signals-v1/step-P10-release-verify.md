@@ -28,12 +28,19 @@ times, not once at the end. Plan the runs in this order. An executor run takes a
 | 8 | executor | checks 1 to 5 | run 7 is complete |
 | 9 | executor | check 6, and the start of check 7 | run 8 is complete |
 | – | **controller** | **waits 90 minutes** (check 7) | run 9 is complete |
-| 10 | executor | check 7, part D | the wait is over |
+| wait-a, b, c | executor, status reviewer, publisher | repair T1 to T3 as 0.4.1 on the branch `fix-0.4.1`; no `az`, no `curl`, no call to the app | during the wait |
+| 10a | executor | check 7 | the wait is over |
+| 10b | executor | proof of T3: `--migrate` with the repair against the verification database | 10a `PASSED` |
+| 10c | executor | part D | 10b is complete |
 | 11 | status reviewer, then publisher | "Verify"; last commit | run 10 is complete |
 
 The final review comes before A4 (planner, 2026-12-29): a `must` found there costs one commit, after the release it
 costs a 0.4.1 and a second deployment. A `must` is repaired by an executor, CI runs again, and a status reviewer checks
 only the repair. A product change after B is reviewed as part of 0.4.1.
+
+Runs 6 and 7 found three defects outside the signals code (T1 to T3, see the progress file). The repair stays off
+`client-signals-v1`, because the last push of run 11 brings that branch to `main`. D10 does not cover 0.4.1: pushing
+`fix-0.4.1` to `main` and the release `v0.4.1` need the operator's approval.
 
 If run 4 finds the management app unhealthy, "Rollback" comes next, and nothing is published.
 
@@ -470,10 +477,10 @@ git fetch origin && git diff --stat origin/main      # prints nothing
 
 ## Done when
 
-- [ ] 0.4.0 is on GitHub Packages, NuGet and npm.
-- [ ] The management app is healthy on the new version.
-- [ ] All eight checks passed and are recorded.
-- [ ] The verification app, its database, and a firewall rule if there was one, are gone.
+- [x] 0.4.0 is on GitHub Packages, NuGet and npm.
+- [x] The management app is healthy on the new version.
+- [x] All eight checks passed and are recorded.
+- [x] The verification app, its database, and a firewall rule if there was one, are gone.
 
 ## Commits
 

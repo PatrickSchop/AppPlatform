@@ -3,8 +3,8 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** `runs/FINAL/07-publish`, then P10 run 3, then on to P10 without stopping (approved by the operator on 2026-12-29, container
-plan D10).
+**Updated:** 2026-12-29. **Tasks done:** 11 of 11. **Next action:** ask the operator whether 0.4.1 may go to main and be released (branch `fix-0.4.1`,
+draft pull request 2).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
 all changes up to that step). Per step, make `runs/<ID>/start.patch` from it, let the executor apply, complete and test
@@ -25,14 +25,46 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P07 | done | 952c6a0 | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P08 | done | 41a2b1d | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P09 | done | f8063bc | 97 / 319 / 129 / 57 / 25 | SPLIT into a (page, documents, local check), b (security review), c1 to c3 (repair of F1 to F3, record); one commit. Review record: [P09-review.md](client-signals-v1/P09-review.md). |
-| P10 | final review repair (publishing) | 1de37cb | 97 / 320 / 138 / 57 / 25 | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
+| P10 | done | this commit | 97 / 321 / 138 / 57 / 25 (0.4.1) | 0.4.0 released (1de37cb, 22e5b6a; tests there 97 / 320 / 138 / 57 / 25); all eight checks passed, see "Results of P10"; Azure resources deleted |
+
+## Results of P10
+
+Version 0.4.0, 2026-12-29. Checks 1 to 7 ran on an app generated from the published template and deployed to Azure,
+check 8 on the management app in production.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | A change reaches a client on another instance within 1 s | PASSED at attempt 5: 100 of 100 within 1 s, median 197 ms, max 405 ms, counted from the answer to the change. The app in Azure made the changes, a second instance on a developer's machine held the waits, both on the Azure table |
+| 2 | Live progress of a task | PASSED: 19 percentages between 0 and 100 |
+| 3 | Another tenant hears nothing | PASSED: 204 at the end of the wait |
+| 4 | A made-up tenant | PASSED: 403 `tenant_forbidden` |
+| 5 | Idle tab | PASSED: waiting stopped after 300.0 s; everything was requested within 26 ms of the return |
+| 6 | A task whose user has left | PASSED: still `New` after 2 minutes, completed 23 s after a page opened |
+| 7 | Nothing runs unused | PASSED: 0 executions in 80 quiet minutes (1069 in the hour before); the database paused |
+| 8 | Signals off | PASSED: no table, tasks read every 30 s, no request to `signals/wait` |
+
+The release check found three defects outside the signals code. They are repaired as 0.4.1 on branch `fix-0.4.1`
+(ee65abc, draft pull request 2, CI passed), which is not on `main` and not released:
+
+- **T1**, older than this plan: the template package leaves out files whose name starts with a dot (`WebApp/.npmrc`,
+  `.gitignore` and others).
+- **T2**, new in 0.4.0: the signals section of the template README does not give complete code.
+- **T3**, older than this plan: `--migrate` of an app with tenant data fails on Azure SQL with a managed identity, after
+  the migrations were applied (error 18456). Proven on the Azure database: 0.4.0 exits with 127, ee65abc with 0.
 
 ## Open points
 
-- **No `ARRAffinity` cookie on Y1.** Solved in the P10 document: the verification app names its instance in a header.
-- **Apps scale out early:** 10 waiting clients were spread over 5 instances, so same-instance delivery is rare.
+- **Azure did not start a second instance** of the verification app, with 10 to 50 clients and with 30 waits of 30 s held for
+  5 minutes, also not with the content share settings. In P01 10 clients were spread over 5 instances. The cause is not known.
+- **The first signal after a cold start may be lost** (likely, not proven): a write to the table that takes longer than 2 s
+  (`WriteTimeout` in SignalPublisher) is dropped with a log line. One test failed once in a way that fits this. Clients then
+  see the change at their next refresh, after at most 5 minutes.
 - **A GET function whose name sorts after `StaticContent` gets no requests** (the catch-all route wins). P03 avoids it
-  with the name `GetSignals`; nothing in the platform guards against it. Follow-up after this plan.
+  with the name `GetSignals`; nothing in the platform guards against it.
+- `DatabaseMigrator.cs` line 178 also opens the raw connection. It works, because EF opened the same connection before.
+- No test covers that a check stops starting queued tasks after 2 minutes. `gate-d.ps1` was changed in P09 but not run.
+- An app that registers a topic does not start while signals are off, so the samples need `signalsEnabled=true` when they
+  are deployed.
 
 ## Log
 
@@ -184,3 +216,106 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 - 2026-12-29: Final review repair, run 2 executor `05-exec-r2-a1` COMPLETE: template test passed, all 13 cases of the
   self-test as expected. Status review started.
 - 2026-12-29: Final review repair, status review `06-verify` ACHIEVED. Publishing with `07-publish`.
+- 2026-12-29: Final review repairs published as 22e5b6a on the branch (report `runs/FINAL/07-publish`). Read-only
+  pre-check of the Azure access and of the management app on 0.3.0 started.
+- 2026-12-29: P10 pre-check `05-exec-precheck`: Azure access works; the management app is HEALTHY on 0.3.0; no table
+  `signals`; the names for the verification app are free. The run did many read-only checks nobody asked for. The
+  controller searched its session: no key, token or email address in any output, but some Azure ids were. Later
+  prompts forbid extra checks. Run 3 (push to `main`, approved in D10) started.
+- 2026-12-29: P10 run 3 publisher `06-publish-main` COMPLETE: `main` is at 22e5b6a, Deploy Management and CI passed.
+  Deployment to go back to: OLD_RUN 51809277405, OLD_SHA a031cbf. Run 4 started.
+- 2026-12-29: P10 run 4 executor `07-exec-a5` COMPLETE: the management app is HEALTHY on 0.4.0. Check 8 PASSED: no
+  table `signals`, tasks read every 30 s, no request to `signals/wait`. Run 5 (release v0.4.0, approved in D10)
+  started.
+- 2026-12-29: P10 run 5 publisher `08-publish-release` COMPLETE: v0.4.0 on 22e5b6a; three NuGet and three npm packages
+  published at 0.4.0. Run 6 started.
+- 2026-12-29: P10 run 6 executor `09-exec-c1-c3` COMPLETE: the app from template 0.4.0 builds, self-test 13 of 13.
+  Finding T1 (older than this plan, also in 0.1.0): `dotnet pack` leaves out files that start with a dot, so a
+  generated app misses `WebApp/.npmrc` (`npm install` then fails without a mapping of the scope on the machine),
+  `.gitignore`, `.editorconfig` and `.prettierrc`; the template test removes `.npmrc` itself and so never saw it. The
+  run copied the files from the repository. Likely repair: `NoDefaultExcludes` in
+  templates/PS.AppPlatform.Templates.csproj, plus a test. Finding T2: the signals section of the template README
+  leaves out the `using` lines, the class around the topic and the import of `onServerSignal`. Both need a 0.4.1,
+  which D10 does not cover: a question for the operator at the end. Neither touches the checks. Run 7 started.
+- 2026-12-29: P10 run 7 executor `10-exec-c4-c8`: the verification app runs in Azure (0.4.0, signals on, database ok).
+  CREATED, to be deleted in part D: resource group `SignalsCheck`; database `signalscheck` on the shared server, on
+  the free offer; no firewall rule. Outcome "no" because `--migrate` crashed after it had applied all five migrations.
+  Finding T3 (older than this plan, from MT-03): `TenancyConventions.FindTenantColumnViolationsAsync` opens the raw
+  connection, so the token for Azure SQL is missing (error 18456); the first deployment of a multi-tenant app with a
+  managed identity stops there. The management app has no tenant entities and is not affected. Planner
+  `11-plan-defects` started.
+- 2026-12-29: Planner `11-plan-defects`: REORDER. T1 to T3 do not touch checks 1 to 7. They are repaired as 0.4.1 on a
+  branch of its own, `fix-0.4.1`, during the 90 minutes of check 7; T3 is proven on the verification database after
+  check 7 and before the clean-up. Publishing 0.4.1 needs the operator. Recorded, not repaired: DatabaseMigrator.cs
+  line 178 also opens the raw connection, and works only because EF opened the same connection before. Run 8 started.
+- 2026-12-29: P10 run 8 executor `12-exec-checks-1-5` PARTIAL. Check 2 PASSED (19 percentages between 0 and 100).
+  Checks 3 and 4 PASSED (the other tenant heard nothing; a made-up tenant got 403 `tenant_forbidden`). Check 5 PASSED
+  (waiting stopped after 300.0 s; items, tasks and the wait were requested within 26 ms of the return). Check 1
+  without a result: Azure kept one instance, so 0 of 100 tries crossed instances; on that one instance 778 of 778
+  changes arrived within 1 s, at most 96 ms. Repeated with more clients, as the step document says.
+- 2026-12-29: Check 1 attempt 2 (`13-exec-check-1-a2`) again without a result: one instance with 20 and with 50
+  clients, so 0 of 100 tries crossed instances. On that instance 1501 of 1502 changes arrived within 1 s. Likely
+  cause: in this test every wait ends in under a second, while in P01 each stayed open for 30 s, which made Azure add
+  instances. Planner `14-plan-check-1` started.
+- 2026-12-29: Planner `14-plan-check-1`: the hypothesis is likely, not proven. New helper `checks/spread.mjs`: 30
+  clients in tenant 2 hold full 30 s waits until at least 2 instances live at the same time; then latency.mjs runs
+  unchanged. If Azure still keeps one instance: a second instance on this machine as a fallback, and a new question,
+  whether the missing content share settings in infra/app.bicep limit scale-out for every app. Attempt 3 started.
+- 2026-12-29: Check 1 attempt 3 (`15-exec-check-1-a3`): NOT SPREAD. 300 full 30 s waits of 30 clients, and Azure kept
+  one instance, so short waits were not the cause. Suspect (T4, older than this plan): infra/app.bicep sets no
+  `WEBSITE_CONTENTAZUREFILECONNECTIONSTRING` and no `WEBSITE_CONTENTSHARE`; Microsoft documents that scaling can be
+  limited without them on Windows Consumption. They need a storage key, because Azure Files takes no managed identity.
+  Attempt 4 adds both to the verification app only and measures again.
+- 2026-12-29: Check 1 attempt 4 (`16-exec-check-1-a4`): NOT SPREAD again, also with the content share settings, so the
+  suspicion T4 is not confirmed and infra/app.bicep stays as it is. In four attempts (10, 20, 50 and 30 clients) Azure
+  never started a second instance of this app; why is open. The two settings and the share stay on the verification
+  app until part D deletes it. Attempt 5: the fallback with a second instance on this machine on the same Azure table.
+- 2026-12-29: Check 1 PASSED at attempt 5 (`17-exec-check-1-a5`): the app in Azure made the changes, a second instance
+  of the published app on this machine held the waits, both on the same Azure table: 100 of 100 crossed tries within 1
+  s, median 197 ms, max 405 ms, counted from the answer to the change. Limitation: Azure never started a second
+  instance by itself, so scale-out in Azure is not shown. `latency.mjs` got an optional `WAIT_BASE`. Checks 1 to 5 and
+  8 have now passed. Run 9 started.
+- 2026-12-29: P10 run 9 executor `18-exec-check-6` COMPLETE: check 6 PASSED (the task stayed New for 2 minutes without
+  a page and completed 23 s after a page opened). Quiet since 2026-12-29T18:19:40Z. The 90 minutes and the repair of
+  T1 to T3 (`19-exec-repair-a1`) started.
+- 2026-12-29: Repair executor `19-exec-repair-a1` PARTIAL: T1 to T3 repaired, version 0.4.1, 0 warnings, 97 / 321 /
+  138 / 57 / 25; the new test and the package comparison failed before the repair. Open: the template test was cut off
+  by the time limit in its last part; its checks of the four dotfiles in WebApp are missing although the report says
+  they are there; `Two_hosts_signal_each_other_through_the_table` failed once and then passed. Attempt 2 finishes the
+  template test and repeats the .NET tests 20 times to judge that failure.
+- 2026-12-29: Repair executor `20-exec-repair-a2` COMPLETE: the missing checks are in templates/test-template.sh, the
+  complete template test passed, and 20 of 20 runs of the platform tests passed (321 each). Follow-up F1, likely but
+  not proven: the failure of `Two_hosts_signal_each_other_through_the_table` fits a first write to the table that took
+  longer than the 2 s of `WriteTimeout` in SignalPublisher; such a signal is lost with only a log line. The same could
+  happen in Azure on the first change after a cold start, when the token and the connection still have to be made. The
+  document says that delivery is not guaranteed; the refresh every 5 minutes and on return covers it. A longer limit
+  is a decision for later. Status review `21-verify-repair` started.
+- 2026-12-29: Status review `21-verify-repair`: ACHIEVED. Accepted: a package made on a developer's machine could
+  still take in some git-ignored files (.vscode, .nuget, publish); the published package is made in CI from a clean
+  checkout, and the template test compares the package with the tracked files. Publishing on `fix-0.4.1` with a draft
+  pull request, not on `main`.
+- 2026-12-29: `22-publish-fix` did not start: the plugin changed on 2026-12-29 (its commit 8a5db37). The publisher is
+  now `publish-step.sh`, and each step gets a code review before publishing; both are followed from here. The script
+  commits everything in the working tree, also the files of another plan, so the repair is published from a git
+  worktree outside the repository folder. This folder stays on `client-signals-v1`.
+- 2026-12-29: Code review `23-review-repair`: CHANGE. Code, package and tests are correct. One `must`: the notes of
+  0.4.1 say "Nothing is breaking", which is not true for somebody who comes from 0.3.0. One `should`: the advised
+  `.gitignore` misses the folders of the front-end. Both are corrected in `24-exec-worktree`, which also makes the
+  worktree.
+- 2026-12-29: `24-exec-worktree` COMPLETE: both sentences corrected; the worktree is `appplatform-fix-0.4.1` in the
+  temp folder of the machine, with the same 14 files. Publishing it with `publish-step.sh` as `25-publish-fix`, with a
+  draft pull request, because CI runs only on pull requests.
+- 2026-12-29: 0.4.1 is on branch `fix-0.4.1` as ee65abc, draft pull request 2, CI passed; not on `main` and not
+  published. The same changes were removed from this working tree after a comparison with the branch. For run 11:
+  `publish-step.sh` adds every file, so the files of the plan resource-signals-v1 and writer-skill-review.md must be
+  kept out first (.git/info/exclude).
+- 2026-12-29: The 90 minutes are over. Run 10a started.
+- 2026-12-29: Run 10a executor `26-exec-check-7` COMPLETE: check 7 PASSED. 0 executions in 80 quiet minutes, 1069 in
+  the hour before; the database is Paused. All eight checks have passed, check 1 with the limitation noted above. Run
+  10b started.
+- 2026-12-29: Run 10b executor `27-exec-proof` COMPLETE: T3 is proven on the Azure SQL database of the verification
+  app. `--migrate` with 0.4.0: exit 127 with error 18456; with the code of ee65abc: exit 0. Run 10c (clean-up,
+  approved in D10) started.
+- 2026-12-29: Run 10c executor `28-exec-cleanup` COMPLETE: resource group `SignalsCheck` and database `signalscheck`
+  deleted, no firewall rule existed; the management app is HEALTHY on 0.4.0. Plan complete; last status review
+  `29-verify-end`, then the last commit.
