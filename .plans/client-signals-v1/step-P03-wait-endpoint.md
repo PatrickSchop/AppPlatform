@@ -26,6 +26,10 @@ first time. Answers:
 
 The endpoint must never touch SQL: waiting clients would keep a serverless database awake.
 
+**Do not rename the function `GetSignals`.** `StaticContent` has the catch-all route `{*path}`, and the Functions host
+gives it precedence over a GET function whose name sorts after `StaticContent`. As `WaitForSignals` the endpoint answered
+with the front-end's HTML page, status 200, while all unit tests passed. Found by running two local hosts.
+
 ## Files
 
 | File | Change |
@@ -36,7 +40,7 @@ The endpoint must never touch SQL: waiting clients would keep a serverless datab
 | `src/PS.AppPlatform.Functions/endpoints/SignalFunctions.cs` | new shim |
 | `src/PS.AppPlatform.Functions/README.md` | list the function |
 | `docs/multi-tenancy.md`, `docs/creating-an-app.md` | `signals` in `/configuration.json` |
-| `templates/test-template.sh` | check that generated apps have it; a new package version for every run |
+| `templates/test-template.sh` | check that generated apps have it |
 | `tests/PS.AppPlatform.Tests/SignalEndpointTests.cs` | new |
 
 ## Tasks
@@ -216,7 +220,7 @@ namespace PS.AppPlatform.Generated;
 
 public class SignalFunctions(ISignalEndpoints inner)
 {
-    [Function("WaitForSignals")]
+    [Function("GetSignals")]
     [Authorize]
     public Task<IActionResult> Wait(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "api/signals/wait")] HttpRequest req)
@@ -230,7 +234,7 @@ Plain `[Authorize]`: the same sign-in, role and tenant check as other endpoints.
 In `src/PS.AppPlatform.Functions/README.md`, under "What's included", after the background task line:
 
 ```markdown
-- `WaitForSignals`: long polling for signals (`GET /api/signals/wait`)
+- `GetSignals`: long polling for signals (`GET /api/signals/wait`)
 ```
 
 ### 5. Documentation
@@ -252,18 +256,7 @@ The same goes for `webApp:signals`: it tells the client whether the app uses sig
 After the line `[ -n "$metadata" ] || fail "no functions.metadata for $tenancy"`:
 
 ```bash
-  has "$metadata" WaitForSignals
-```
-
-The script packs the same version every time. NuGet restores a version that it has seen before from its cache, so
-on a machine that ran the script earlier this check fails: the test sees the old package. Replace the line that
-starts with `platform="$version-templatetest"` by:
-
-```bash
-# Explicit, so it does not depend on the CI/local suffix rules. New for every run: NuGet restores a version it has
-# seen before from its cache, and the test would then not see this checkout.
-platform="$version-templatetest.$(date +%s)"
-trap 'rm -rf "$work" "${NUGET_PACKAGES:-$HOME/.nuget/packages}"/ps.appplatform{,.functions}/"$platform"' EXIT
+  has "$metadata" GetSignals
 ```
 
 ### 7. `tests/PS.AppPlatform.Tests/SignalEndpointTests.cs` (new)
@@ -509,7 +502,7 @@ public class SignalEndpointTests
 Run the .NET block of the standard commands, then:
 
 ```bash
-grep -c '"name": "WaitForSignals"' samples/SampleApp/bin/Release/net9.0/functions.metadata   # prints 1
+grep -c '"name": "GetSignals"' samples/SampleApp/bin/Release/net10.0/functions.metadata   # prints 1
 grep -nE "DbContext|IBackgroundTask" src/PS.AppPlatform/Endpoints/SignalEndpoints.cs         # prints nothing
 bash templates/test-template.sh | tail -1    # prints: All tenancy variants and the Angular front-end are as expected.
 ```
@@ -517,7 +510,7 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 **Expected:**
 - build: 0 warnings;
 - Management.Tests: 97 passed. `FunctionPolicyTests` must pass unchanged: the new function has no opt-out;
-- PS.AppPlatform.Tests: 302 passed, 0 skipped (20 new).
+- PS.AppPlatform.Tests: 303 passed, 0 skipped (20 new).
 
 ## Done when
 

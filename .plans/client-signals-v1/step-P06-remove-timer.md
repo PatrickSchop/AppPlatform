@@ -82,7 +82,7 @@ Replace the item **Background tasks:** in "Step 3" by:
 
 ### 4. `templates/test-template.sh`
 
-After the `WaitForSignals` line of P03: `lacks "$metadata" ScheduledTaskCheck`.
+After the `GetSignals` line of P03: `lacks "$metadata" ScheduledTaskCheck`.
 
 ## Verify
 
@@ -96,10 +96,10 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 Then run the .NET block of the standard commands, and:
 
 ```bash
-grep -c "ScheduledTaskCheck" apps/Management/bin/Release/net9.0/functions.metadata    # prints 0
+grep -c "ScheduledTaskCheck" apps/Management/bin/Release/net10.0/functions.metadata    # prints 0
 ```
 
-**Expected:** build 0 warnings; tests 97 and 310 passed, 0 skipped.
+**Expected:** build 0 warnings; tests 97 and 311 passed, 0 skipped.
 
 ## Done when
 

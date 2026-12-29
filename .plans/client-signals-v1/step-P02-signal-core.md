@@ -1,6 +1,6 @@
 # Step P02: signal contracts, the on/off setting and the table transport
 
-**Depends on:** P01, with D3 confirmed.
+**Depends on:** P01b (and P01, with D3 confirmed).
 **Container plan:** D1, D2, D8, A1, A2.
 **Approval needed:** no.
 
@@ -1138,7 +1138,7 @@ Start Azurite and run the .NET block of the standard commands in the README.
 **Expected:**
 - build: 0 warnings, 0 errors;
 - Management.Tests: 97 passed;
-- PS.AppPlatform.Tests: 282 passed, **0 skipped** (32 new). A skipped test means that Azurite is not running;
+- PS.AppPlatform.Tests: 283 passed, **0 skipped** (32 new). A skipped test means that Azurite is not running;
 - the CI run of the pull request succeeds.
 
 ## Done when

@@ -121,6 +121,35 @@ the table and set the storage setting. The two samples turn signals on, locally 
 management app and the `tinyapp` template leave them off; the template therefore registers and raises no
 topic, and its documentation says how to turn signals on.
 
+### D9. The platform moves to .NET 10 first
+
+Decided by the operator. .NET 9 reached end-of-life on 10 November 2026, and `az` refuses to create apps on it.
+.NET 10 has long-term support until November 2028. The upgrade is step P01b, before any signal code. It covers
+everything the platform builds: the libraries, samples, tests, the management app, and the `tinyapp` template, whose
+framework is already .NET 10 but whose packages are not. Packages that follow the .NET version (Entity Framework
+Core, ASP.NET Core authentication) move to their latest 10.0 patch; others move only when .NET 10 needs it.
+
+It reaches production together with the signals, in P10: one deployment of the management app instead of two. Other
+apps are not touched; the release notes say that 0.4.0 needs .NET 10.
+
+### D10. The plan runs without manual intervention
+
+On 2026-12-29 the operator asked for the whole plan to run autonomously. That approves in advance, exactly as the
+steps describe them:
+
+- pushing the branch to `main`, which deploys the management app to production;
+- publishing version 0.4.0 of the NuGet and npm packages;
+- creating the verification app `SignalsCheck` with its database on the shared SQL server, and deleting both.
+
+No step may need a person. Checks that needed a signed-in browser use a token from the operator's Azure CLI sign-in
+(tested: it returns one for the shared API) and headless Chrome with the published client package. No change is made
+to an Entra app registration.
+
+The approval does not cover anything else. Execution still stops and asks when an attempt limit is reached, when
+the management app is unhealthy after its deployment and the rollback in P10 does not fix it, or when a step would
+have to change or delete something the plan does not name. The apps `scratchapp-api` and `stockanalysis-api` are never
+touched. Tokens and ids are never written to a file or a report.
+
 ## Design
 
 ### A1. Raising a signal
@@ -172,7 +201,8 @@ task. `TaskPoller` makes the `tasks/check` calls listed in D6.
 
 | Step | Outcome | Approval |
 |---|---|---|
-| P01 | A throwaway deployed app shows how waiting requests behave on Y1: billing with 1, 10 and 50 waits, scale-out, and whether a closed tab ends its wait. Results recorded; D3 confirmed or adjusted | **yes**: creates Azure resources |
+| P01 | A throwaway deployed app shows how waiting requests behave on Y1: billing with 1, 10 and 50 waits, scale-out, and whether a closed tab ends its wait. Results recorded; D3 confirmed or adjusted | given; done |
+| P01b | Everything builds, tests and runs on .NET 10 with matching packages; no end-of-life package is left | no |
 | P02 | Signal contracts, topic registration, the `signals:enabled` setting with its start-up checks (D8), and the table transport; tests prove delivery between two hosts on Azurite and each start-up failure | no |
 | P03 | `GET /api/signals/wait` with topic scoping, and the state in `/configuration.json`; tests prove a user cannot listen to another tenant or user | no |
 | P04 | Bicep creates the table only with `signalsEnabled`; the samples turn signals on; the template and the management app leave them off | no |
@@ -181,7 +211,7 @@ task. `TaskPoller` makes the `tasks/check` calls listed in D6.
 | P07 | `SignalClient` in `app-client`, with the visibility, activity and back-off rules tested | no |
 | P08 | `TaskPoller` uses signals; Angular and React wrappers | no |
 | P09 | Sample page showing a live change, documentation (use, cost, when to move to SignalR), security review | no |
-| P10 | Packages released, and a deployed app passes the checks below | **yes**: publishes packages and deploys |
+| P10 | Packages released, and a deployed app passes the checks below, all without a person | given in advance (D10) |
 
 Steps run strictly in order. If P01 shows that waits are too expensive or do not end when a tab closes,
 stop and revisit D3 before P02.

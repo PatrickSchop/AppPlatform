@@ -217,7 +217,7 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 
 Then run the .NET block of the standard commands.
 
-**Expected:** build 0 warnings; tests 97 and 302 passed, 0 skipped.
+**Expected:** build 0 warnings; tests 97 and 303 passed, 0 skipped.
 
 ## Done when
 

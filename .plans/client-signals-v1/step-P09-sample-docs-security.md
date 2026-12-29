@@ -232,7 +232,7 @@ one row per question: question, verdict, evidence as `file:line`.
 
 1. Can a request influence the tenant or user part of a `SignalKey`? Follow every value from the query.
 2. Is a missing tenant or user always "nobody", never "everybody", in `SignalKey.Resolve` and its callers?
-3. Does `WaitForSignals` pass the same middleware as other endpoints, without `[AllowAnonymous]`,
+3. Does `GetSignals` pass the same middleware as other endpoints, without `[AllowAnonymous]`,
    `[TenantOptional]` or a policy? Is it absent from every `anonymousFunctions` list?
 4. After a tenant switch, can an answer for the old tenant reach a listener (`SignalClient.reset`)?
 5. `POST /api/tasks/check` runs tasks of all tenants. Does its answer expose any of them? It is anonymous in
@@ -282,7 +282,7 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 grep -c "P01-NUMBERS" docs/signals.md        # prints 0
 ```
 
-**Expected:** 97 and 310 (.NET, 0 skipped); 115, 57 and 25 (clients). Tests for review findings come on top.
+**Expected:** 97 and 311 (.NET, 0 skipped); 115, 57 and 25 (clients). Tests for review findings come on top.
 
 ## Done when
 

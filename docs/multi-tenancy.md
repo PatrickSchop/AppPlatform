@@ -311,7 +311,9 @@ task's tenant without a DI lookup, for handlers that only need to read it.
 
 The filter is added to every `TenantEntity` in the finished EF model, however it got there
 (assembly discovery, a `DbSet`, or `modelBuilder.Entity<T>()` in your `OnModelCreating`). A
-query filter you add yourself is combined with it, never replaced. If your context overrides
+query filter you add yourself is combined with it, never replaced. If you give your filter a name, you can switch
+it off with `IgnoreQueryFilters(["name"])` and the tenant filter stays on. `IgnoreQueryFilters()` without names
+switches off both. If your context overrides
 `ConfigureConventions`, it must call `base.ConfigureConventions(...)`.
 
 

@@ -3,14 +3,21 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 1 of 10. **Next action:** ask the operator to start P02, and
-what to do about .NET 9 (see Open points).
+**Updated:** 2026-12-29. **Tasks done:** 2 of 11. **Next action:** consistency review of the
+plan (`runs/DETAIL/06-review`), then P02 (`runs/P02/01-exec-a1`, level light) and on to P10 without stopping (approved by
+the operator on 2026-12-29, container plan D10).
+
+Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
+all changes up to that step). Per step, make `runs/<ID>/start.patch` from it, let the executor apply, complete and test
+it, and skip the planner unless something fails. Copies p02, p03 and p05 miss later changes of P01b: do not let a patch
+revert `templates/test-template.sh`, `infra/app.bicep` or `docs/multi-tenancy.md`.
 
 Work happens on branch `client-signals-v1`: a push to `main` would deploy the management app.
 
 | Step | Status | Commit | Tests (Management / platform / app-client / Angular / React) | Notes |
 |---|---|---|---|---|
 | P01 | done | this commit | - (no product code) | **D3 confirmed.** Results: [P01-results.md](client-signals-v1/P01-results.md). Planner SPLIT into 6 executor runs, all standard, all attempt 1; review `08-verify` ACHIEVED. Azure resources deleted. |
+| P01b | done | this commit | 97 / 251 / not run / not run / not run (CI runs the clients) | .NET 10. Executor `01-exec-a1` (standard, from start.patch) COMPLETE; planner skipped; review `03-verify-a2` ACHIEVED. |
 | P02 | not started | | | |
 | P03 | not started | | | |
 | P04 | not started | | | |
@@ -19,15 +26,14 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P07 | not started | | | |
 | P08 | not started | | | |
 | P09 | not started | | | |
-| P10 | not started | | | approval needed, four times |
+| P10 | not started | | | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
 
 ## Open points
 
-- **.NET 9 reached end-of-life on 2026-11-10** and the platform targets `net9.0` (`Directory.Build.props`). `az` refuses
-  to create a Function App on it. Not part of this plan; the operator decides when to upgrade. It can affect P10, which
-  creates a new app.
-- **No `ARRAffinity` cookie on Y1.** The two-instance check in P10 relies on it and must be changed before P10.
+- **No `ARRAffinity` cookie on Y1.** Solved in the P10 document: the verification app names its instance in a header.
 - **Apps scale out early:** 10 waiting clients were spread over 5 instances, so same-instance delivery is rare.
+- **A GET function whose name sorts after `StaticContent` gets no requests** (the catch-all route wins). P03 avoids it
+  with the name `GetSignals`; nothing in the platform guards against it. Follow-up after this plan.
 
 ## Log
 
@@ -59,3 +65,17 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   `clientAffinityEnabled` stays `false` after being set, so there is no cookie: P10 needs another way to tell
   instances apart. The controller corrected two swapped lines in `P01-results.md`.
 - 2026-12-29: P01 status review (`08-verify`) ACHIEVED. Cost: runs f and review, minimax, 0.07 usd together.
+- 2026-12-29: the operator wants .NET 10 first and the whole plan to run without manual intervention (D9, D10).
+- 2026-12-29: step P01b written, and P02 to P09 updated for .NET 10. In a scratch copy with P01b: build 0 warnings, tests
+  97 / 251, bicep and template test pass. The code of P02 to P08 needed no change on .NET 10; expected platform tests are
+  now one higher: P02 283, P03 and P04 303, P05 to P09 311. The repair of the template test moved from P03 to P01b. A
+  .NET 10 app runs in Azure with `netFrameworkVersion` v4.0, so no production setting has to change.
+- 2026-12-29: step P10 rewritten to run without a person, with check scripts in `client-signals-v1/checks/`. The self-test
+  of the scripts passes (13 of 13 cases, on a fake server). Checked read-only: the free database offer has room, and the
+  `az` user may create the database user. Not tried: the deployment commands, the rollback and anything on the
+  verification app.
+- 2026-12-29: writer runs 03 (timeout), 04 (P01b) and 05 (P10) done. The operator found the writer implements what it plans; its tested code is reused as patches, and the planner is skipped for those steps. Review: `.plans/writer-skill-review.md`.
+- 2026-12-29: P01b executor `01-exec-a1` COMPLETE (0.07 usd). Review `02-verify` timed out without output; the launcher was
+  also changed during that run (plugin commit 63a1597). Retried as `03-verify-a2`.
+- 2026-12-29: the plugin's process changed: attempt 1 is `light`, steps with a `start.patch` apply it, and the plan needs a
+  consistency review (process §5.6). That review runs after P01b is published and before P02.

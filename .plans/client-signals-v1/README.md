@@ -63,9 +63,10 @@ If `clients/node_modules` is missing, run `npm ci --prefix clients` first.
 
 Baseline on 2026-12-28 (commit 80c2bcd): build 0 warnings; Management.Tests 97 passed;
 PS.AppPlatform.Tests 250 passed, 0 skipped; app-client 82, app-client-angular 56, app-client-react 24
-passed. The counts each step expects were measured in a scratch copy with the changes of P02 to P05, P07 and P08.
+passed. P01b adds one platform test: 251. The .NET counts each step expects were measured on .NET 10 in a scratch copy
+with the changes of P01b to P08; the client counts with the changes of P05, P07 and P08.
 
-The template test packs one fixed version until P03 changes that. Before P03 it can test an old package.
+The template test packs one fixed version until P01b changes that. Before P01b it can test an old package.
 
 ## Running SampleApp locally
 
@@ -75,7 +76,7 @@ Not tried while planning: if a command fails, report it.
 
 ```bash
 dotnet build samples/SampleApp
-(cd samples/SampleApp/bin/Debug/net9.0 && DEV_ENVIRONMENT=development dotnet exec SampleApp.dll --migrate)
+(cd samples/SampleApp/bin/Debug/net10.0 && DEV_ENVIRONMENT=development dotnet exec SampleApp.dll --migrate)
 (cd samples/SampleApp && DEV_ENVIRONMENT=development authentication__enabled=false func start --port 7071 > /tmp/func.log 2>&1) &
 curl -s --retry 30 --retry-delay 2 --retry-all-errors http://localhost:7071/api/health   # prints "status":"ok"
 ```
@@ -87,6 +88,7 @@ curl -s --retry 30 --retry-delay 2 --retry-all-errors http://localhost:7071/api/
 | Step | Document | Outcome | Approval |
 |---|---|---|---|
 | P01 | [step-P01-measure-waits.md](step-P01-measure-waits.md) | Measured cost and behaviour of waiting requests on Y1; D3 confirmed or stopped | **yes**: creates and deletes Azure resources |
+| P01b | [step-P01b-dotnet10.md](step-P01b-dotnet10.md) | Everything builds and tests on .NET 10 with matching packages | no |
 | P02 | [step-P02-signal-core.md](step-P02-signal-core.md) | Publisher, hub and table transport; off by default, with start-up checks; two hosts signal each other on Azurite | no |
 | P03 | [step-P03-wait-endpoint.md](step-P03-wait-endpoint.md) | `GET /api/signals/wait`, scoping tests, the state in `/configuration.json` | no |
 | P04 | [step-P04-turn-on.md](step-P04-turn-on.md) | `signalsEnabled` in bicep; the samples turn signals on, the template and the management app leave them off | no |
@@ -95,11 +97,11 @@ curl -s --retry 30 --retry-delay 2 --retry-all-errors http://localhost:7071/api/
 | P07 | [step-P07-signal-client.md](step-P07-signal-client.md) | `SignalClient` in `app-client` | no |
 | P08 | [step-P08-poller-and-wrappers.md](step-P08-poller-and-wrappers.md) | `TaskPoller` on signals; Angular and React wrappers | no |
 | P09 | [step-P09-sample-docs-security.md](step-P09-sample-docs-security.md) | Live sample page, `docs/signals.md`, security review | no |
-| P10 | [step-P10-release-verify.md](step-P10-release-verify.md) | 0.4.0 released; the checks pass on a deployed app | **yes**: production deploy, publishing, Azure resources |
+| P10 | [step-P10-release-verify.md](step-P10-release-verify.md) | 0.4.0 released; the checks pass on a deployed app, without a person | given in advance (D10): production deploy, publishing, Azure resources |
 
 ## Choices and deviations
 
-Found while reading the code. The steps follow this list; it changes none of D1 to D8.
+Found while reading the code. The steps follow this list; it changes none of D1 to D10.
 
 1. **A branch until P10.** The container plan marks P02 to P09 "no approval", but on `main` a push of
    almost any of them would deploy the management app to production.
@@ -127,5 +129,9 @@ Found while reading the code. The steps follow this list; it changes none of D1 
     the waits of that instance with 503. Signals reach every instance or none.
 12. **The live page is SampleApp's own `wwwroot/index.html`** (P09), not the example page of the Angular starter. The
     template is a copy of that starter and has signals off, so a subscription there would throw in every new app.
-13. **`templates/test-template.sh` gets a new package version for every run** (P03). It reused one version, and NuGet
+13. **`templates/test-template.sh` gets a new package version for every run** (P01b). It reused one version, and NuGet
     then restored the package of an earlier run from its cache instead of the one just built.
+14. **The tenant filter supports named query filters** (P01b). Entity Framework Core 10 adds them and does not allow a
+    filter without a name next to them, so an app with a named filter could not use the platform otherwise.
+15. **New Function Apps get `netFrameworkVersion` v10.0 in bicep** (P01b), so that the setting matches the code. Existing
+    apps do not need it: one with the value v4.0 runs a .NET 10 build. The setting of the management app stays as it is.

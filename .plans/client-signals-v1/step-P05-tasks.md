@@ -836,7 +836,7 @@ In `pollTaskProgress` the page expects other names and values than the API sends
 Run the .NET block and the client block of the standard commands.
 
 **Expected:**
-- build 0 warnings; Management.Tests 97; PS.AppPlatform.Tests 310 passed, 0 skipped (8 new);
+- build 0 warnings; Management.Tests 97; PS.AppPlatform.Tests 311 passed, 0 skipped (8 new);
 - app-client 88 passed (6 new); app-client-angular 56; app-client-react 24.
 
 The claim is raw SQL, which the unit tests do not run. Check it on SQL Server: start SampleApp as the README

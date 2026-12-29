@@ -157,6 +157,8 @@ resource functionApp 'Microsoft.Web/sites@2023-12-01' = {
     serverFarmId: consumptionPlan.id
     httpsOnly: true
     siteConfig: {
+      // The .NET of the app, the same as <TargetFramework>. Azure also starts a .NET 10 app without it (value v4.0).
+      netFrameworkVersion: 'v10.0'
       minTlsVersion: '1.2'
       functionAppScaleLimit: 200
       appSettings: concat([

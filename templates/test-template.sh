@@ -20,7 +20,10 @@ exists(){ [ -e "$1" ] || fail "missing $1"; }
 absent(){ [ ! -e "$1" ] || fail "unexpected $1"; }
 
 version="$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' "$repo/Directory.Build.props" | head -1)"
-platform="$version-templatetest"   # explicit, so it does not depend on the CI/local suffix rules
+# Explicit, so it does not depend on the CI/local suffix rules. New for every run: NuGet restores a version it has
+# seen before from its cache, and the test would then not see this checkout.
+platform="$version-templatetest.$(date +%s)"
+trap 'rm -rf "$work" "${NUGET_PACKAGES:-$HOME/.nuget/packages}"/ps.appplatform{,.functions}/"$platform"' EXIT
 echo "Packing PS.AppPlatform $platform into a local feed"
 dotnet pack "$repo/src/PS.AppPlatform/PS.AppPlatform.csproj" -c Release -p:Version="$platform" -o "$work/feed" >/dev/null
 dotnet pack "$repo/src/PS.AppPlatform.Functions/PS.AppPlatform.Functions.csproj" -c Release -p:Version="$platform" -o "$work/feed" >/dev/null

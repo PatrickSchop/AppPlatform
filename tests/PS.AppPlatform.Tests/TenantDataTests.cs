@@ -178,6 +178,33 @@ public class TenantDataTests
     }
 
     [Fact]
+    public async Task NamedAppQueryFilter_KeepsTheTenantFilter_AlsoWhenTheAppIgnoresItsOwn()
+    {
+        var options = new DbContextOptionsBuilder<ContextWithNamedFilter>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .AddInterceptors(new TenantSaveChangesInterceptor())
+            .Options;
+
+        using (var unscoped = new ContextWithNamedFilter(options))
+        {
+            unscoped.ApplyTenantScope(TenantScope.Disabled);
+            unscoped.Set<TenantNote>().AddRange(
+                new TenantNote { Id = Guid.NewGuid(), TenantId = TenantA, Content = "visible" },
+                new TenantNote { Id = Guid.NewGuid(), TenantId = TenantA, Content = "hidden" },
+                new TenantNote { Id = Guid.NewGuid(), TenantId = TenantB, Content = "visible" });
+            await unscoped.SaveChangesAsync();
+        }
+
+        using var scoped = new ContextWithNamedFilter(options);
+        scoped.ApplyTenantScope(TenantScope.For(TenantA));
+
+        Assert.Equal("visible", Assert.Single(scoped.Set<TenantNote>().ToList()).Content);
+        var all = scoped.Set<TenantNote>().IgnoreQueryFilters(["content"]).ToList();
+        Assert.Equal(2, all.Count);
+        Assert.All(all, note => Assert.Equal(TenantA, note.TenantId));
+    }
+
+    [Fact]
     public void NoneModeWithTenantEntity_Throws()
     {
         var services = new ServiceCollection();
@@ -323,6 +350,16 @@ public class TenantDataTests
         {
             base.OnModelCreating(modelBuilder);
             modelBuilder.Entity<TenantNote>().HasQueryFilter(n => n.Content != "hidden");
+        }
+    }
+
+    private class ContextWithNamedFilter(DbContextOptions<ContextWithNamedFilter> options)
+        : PlatformDbContext(options, new PlatformAssemblies())
+    {
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<TenantNote>().HasQueryFilter("content", n => n.Content != "hidden");
         }
     }
 
