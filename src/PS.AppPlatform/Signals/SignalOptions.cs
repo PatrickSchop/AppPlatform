@@ -1,3 +1,6 @@
+using System.Text.RegularExpressions;
+using Azure.Data.Tables;
+
 namespace PS.AppPlatform.Signals;
 
 /// <summary>The "signals" configuration section. Off unless the app turns it on, and then storage is required.</summary>
@@ -33,13 +36,23 @@ public sealed class SignalOptions
             yield return "tableServiceUri must be an absolute https URL.";
         if (!string.IsNullOrEmpty(o.ConnectionString) && !isDevelopment)
             yield return "connectionString is for local development only; use tableServiceUri with the app's identity.";
+        if (!string.IsNullOrEmpty(o.ConnectionString) && isDevelopment && !IsConnectionString(o.ConnectionString))
+            yield return "connectionString is not a valid storage connection string; for Azurite use UseDevelopmentStorage=true.";
         if (!string.IsNullOrEmpty(o.ConnectionString) && !string.IsNullOrEmpty(o.TableServiceUri))
             yield return "set tableServiceUri or connectionString, not both.";
-        if (string.IsNullOrWhiteSpace(o.TableName))
-            yield return "tableName is required.";
+        if (!Regex.IsMatch(o.TableName ?? "", @"\A[A-Za-z][A-Za-z0-9]{2,62}\z")
+            || string.Equals(o.TableName, "tables", StringComparison.OrdinalIgnoreCase))
+            yield return "tableName must be 3 to 63 letters and digits, start with a letter, and not be 'tables'.";
         if (o.PollIntervalMs is < 50 or > 10_000)
             yield return "pollIntervalMs must be between 50 and 10000.";
         if (o.WaitSeconds is < 1 or > 60)
             yield return "waitSeconds must be between 1 and 60.";
+    }
+
+    // The message never repeats the value or the exception: a connection string can hold a key.
+    private static bool IsConnectionString(string value)
+    {
+        try { _ = new TableServiceClient(value); return true; } // only parses; opens no connection
+        catch (Exception) { return false; }
     }
 }

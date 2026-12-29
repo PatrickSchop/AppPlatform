@@ -67,11 +67,9 @@ export async function createPlatformClient(options?: { configUrl?: string }): Pr
       }
     },
     getHeaders: () => tenant?.headers() ?? {},
-    onErrorCode: (_status, code) => {
-      if (code === 'tenant_required' || code === 'tenant_forbidden') {
-        tenant?.reset();
-      } else if (code === 'not_registered') {
-        void tenant?.load();
+    onErrorCode: (_status, code, headers) => {
+      if (code === 'tenant_required' || code === 'tenant_forbidden' || code === 'not_registered') {
+        tenant?.refused(code, tenancy ? headers.get(tenancy.header) : null);
       }
     },
   });

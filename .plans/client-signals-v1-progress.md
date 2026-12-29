@@ -3,7 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 9 of 11. **Next action:** P09 planner (`runs/P09/01-plan-a1`), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** P10 planner (`runs/P10/01-plan-a1`), then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -23,8 +23,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P05 | done | 22a8d33 | 97 / 312 / 88 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P06 | done | e4591f4 | 97 / 312 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P07 | done | 952c6a0 | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P08 | done | this commit | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P09 | not started | | | |
+| P08 | done | 41a2b1d | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
+| P09 | done | this commit | 97 / 319 / 129 / 57 / 25 | SPLIT into a (page, documents, local check), b (security review), c1 to c3 (repair of F1 to F3, record); one commit. Review record: [P09-review.md](client-signals-v1/P09-review.md). |
 | P10 | not started | | | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
 
 ## Open points
@@ -124,3 +124,32 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 - 2026-12-29: P08 executor `01-exec-a1` COMPLETE: client tests 115 / 57 / 25, Management web app 63 and starter 9
   passed. Cost: minimax-m3.1-flash, 0.01 usd.
 - 2026-12-29: P08 status review `02-verify` ACHIEVED.
+- 2026-12-29: P08 published as 41a2b1d, CI passed. P09 planner `01-plan-a1` started.
+- 2026-12-29: P09 planner `01-plan-a1` SPLIT into three parts, with 15 corrections to the prepared texts (in its
+  report). One waiting client costs about 158,600 GB-s for 176 hours a month.
+- 2026-12-29: P09a executor `02-exec-a-a1` COMPLETE. On a running SampleApp a wait ended 0.4 s after a note was added.
+  Both wrong setups refuse to start: "The app registers signal topics ('notes'), but signals are off. Set
+  signals:enabled to true and give signals:tableServiceUri; see docs/signals.md." and "signals: tableServiceUri must
+  be an absolute https URL." The page itself was not opened in a browser. For P09c: the old line "Adaptive polling" in
+  the app-client README must go. Cost: minimax-m3.1-flash, 0.04 usd.
+- 2026-12-29: P09b security review `03-security` COMPLETE: no leak between tenants or users. Three `should` findings:
+  F1 a tab whose only tenant is taken away can send requests without a pause; F2 MultiTenantSample still allows an
+  anonymous `tasks/check`; F3 an invalid `tableName` or `connectionString` does not stop the host (D8). All three are
+  repaired in P09c.
+- 2026-12-29: P09 planner `04-plan-c`: F1, F2 and F3 confirmed. The loops of F1 are new on this branch (on `main` a
+  refused read waited 2 s or more) and also occur with `not_registered`. Repair in three runs. Expected after it: 97 /
+  319 / 129 / 57 / 25.
+- 2026-12-29: P09c1 executor `05-exec-c1-a1` (standard) COMPLETE: with a refused tenant a tab sent 1002 requests in 10
+  s before the repair, fewer than 10 after it; client tests 129 / 57 / 25. c3 runs the 14 final tests against the old
+  code once more. Cost: minimax-m3, 0.58 usd.
+- 2026-12-29: P09c2 executor `06-exec-c2-a1` COMPLETE: F2 and F3 repaired, 7 new cases failed before and pass after;
+  tests 97 / 319. `gate-d.ps1` was changed but not run. Cost: minimax-m3.1-flash, 0.07 usd.
+- 2026-12-29: P09c3 executor `07-exec-c3-a1` COMPLETE: tests 97 / 319 / 129 / 57 / 25, template test passed. All 14
+  new client tests fail on the old code. Cost: minimax-m3.1-flash, 0.06 usd.
+- 2026-12-29: P09 status review `08-verify` TIMEOUT without a verdict: the assignment was too wide. It had measured 0
+  warnings and 97 / 319. It left a SampleApp host on 7071, which the controller stopped. Repeated with a narrower
+  assignment as `10-verify-a2`. Cost: minimax-m3.1-flash, 0.06 usd.
+- 2026-12-29: P09 status review `10-verify-a2`: ACHIEVED (0 warnings; 97 / 319 / 129 / 57 / 25). Small gap for the
+  final code review: the settings table in docs/signals.md does not say that the table name `tables` is refused and
+  that `tableServiceUri` and `connectionString` exclude each other. Publishing with `09-publish`. Cost:
+  minimax-m3.1-flash, under 0.01 usd.

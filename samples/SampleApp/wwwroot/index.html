@@ -23,7 +23,7 @@
     </style>
 </head>
 <body>
-    <h1 id="title">Sample App</h1>
+    <h1 id="appTitle">Sample App</h1>
 
     <h2>Add a Note</h2>
     <form>
@@ -48,7 +48,8 @@
             try {
                 const resp = await fetch('/configuration.json');
                 const config = await resp.json();
-                document.getElementById('title').innerText = config.webApp?.title || 'Sample App';
+                document.getElementById('appTitle').textContent = config.title || 'Sample App';
+                if (config.signals?.enabled) followNotes();
             } catch (e) {
                 console.error('Failed to load config:', e);
             }
@@ -84,7 +85,7 @@
                 const resp = await fetch(`${apiRoot}/notes`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ title, body, wordCount: null, createdUtc: new Date().toISOString() })
+                    body: JSON.stringify({ Title: title, Body: body })
                 });
                 if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 document.getElementById('title').value = '';
@@ -93,6 +94,32 @@
                 await loadNotes();
             } catch (e) {
                 document.getElementById('createError').textContent = `Error: ${e.message}`;
+            }
+        }
+
+        // The live part: reloads the notes when anyone adds one. Apps with a build step use SignalClient of
+        // @patrickschop/app-client instead; this shows what it does. It asks only while someone is here.
+        let lastActivity = Date.now();
+        for (const name of ['pointermove', 'keydown', 'visibilitychange']) {
+            document.addEventListener(name, () => { lastActivity = Date.now(); });
+        }
+        const isAway = () => document.hidden || Date.now() - lastActivity > 5 * 60_000;
+        const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        async function followNotes() {
+            let version = '';
+            while (true) {
+                if (isAway()) { await pause(1000); continue; }
+                try {
+                    const resp = await fetch(`${apiRoot}/signals/wait?topic=notes:${version}`);
+                    if (resp.status === 204) continue; // nothing changed during the wait
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    version = (await resp.json()).topics.notes;
+                    await loadNotes();
+                } catch (e) {
+                    console.warn('Waiting for signals failed; trying again', e);
+                    await pause(10_000);
+                }
             }
         }
 

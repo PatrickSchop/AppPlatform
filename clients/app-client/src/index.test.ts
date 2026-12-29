@@ -332,6 +332,36 @@ describe('TaskPoller', () => {
     expect(mockFetch.mock.calls[0][0]).toBe('/api/tasks');
     poller.stop();
   });
+
+  it('a poll that was in flight when stop() ran does not schedule another poll (P09c1)', async () => {
+    let resolveRead: ((r: Response) => void) | undefined;
+    const readResponse = new Promise<Response>(r => { resolveRead = r; });
+    const reads: string[] = [];
+    const mockFetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/api/tasks')) {
+        reads.push(url);
+        return readResponse;
+      }
+      return json([] as BackgroundTask[]);
+    });
+    const api = new ApiClient({ baseUrl: '/api', fetch: mockFetch as any });
+    const poller = new TaskPoller({ api, autoStart: false });
+
+    poller.start();
+    // Advance 30 s so the first poll is in flight (timer fires at currentIntervalMs = 30 s idle).
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(reads.length).toBe(1);
+
+    poller.stop();
+    // The poll is in flight; resolve it. The .finally(() => schedulePoll()) must not reschedule.
+    resolveRead!(json([] as BackgroundTask[]));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads.length).toBe(1);
+
+    // Advance 60 s more; no further polls.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads.length).toBe(1);
+  });
 });
 
 describe('TaskPoller and tasks/check', () => {

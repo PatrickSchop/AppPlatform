@@ -204,6 +204,7 @@ The starter is deliberately small. In `WebApp/src/app`:
 | Add a page | Add a standalone component under `pages/`, a route in `app.routes.ts` inside the group guarded by `authGuard` and `tenantGuard`, and a link in `app.component.html` |
 | Call the API | Inject `API_CLIENT` (see `services/example.service.ts`). It adds the access token and `X-Tenant-Id` to every request |
 | Start a background task | `BackgroundTaskService.createTask(type, data)`; progress appears in the top bar. When your own endpoint creates the task, call `BackgroundTaskService.expectTaskStart()` afterwards |
+| Refresh a list when someone else changes it | Turn signals on and register a topic first, see [signals.md](signals.md); then `onServerSignal('items', () => void this.load())` in the constructor |
 | Hide UI by role | `TenantService.hasRole('editor')`. This only hides UI; the API enforces the role |
 | Change the title | `webApp:title` in `appsettings.json` |
 
@@ -341,7 +342,7 @@ The check runs when the host starts (via `ValidateOnStart`). Outside a host, rea
 |---|---|
 | 401 on every call | Sign-in settings wrong or the SPA scope does not match the API; see [auth-setup.md](auth-setup.md) |
 | 403 `not_registered` | The user is not in the registry, or the `oid`/`tid` in the dev directory is not yours |
-| 403 `tenant_forbidden` / 409 `tenant_required` | The SPA sent no tenant or a wrong one; the client recovers by showing the picker ([error codes](multi-tenancy.md#tenant-resolution)) |
+| 403 `tenant_forbidden` / 409 `tenant_required` | The SPA sent no tenant or a wrong one; the client recovers by showing the picker or reloading the tenants ([error codes](multi-tenancy.md#tenant-resolution)) |
 | 503 `registry_unavailable` | The app cannot reach the management app; check `tenancy__management__*` settings |
 | Deploy stops at registration | The deployer is not in `registry__trustedDeployers`, or `management_url` / `management_audience` is empty |
 | Host never starts locally | Azurite is not running ([README](../README.md#prerequisites)) |

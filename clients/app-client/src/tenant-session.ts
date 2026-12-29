@@ -31,6 +31,14 @@ export interface TenantSessionOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 }
 
+/** Pause after the first refusal; it doubles with every next one. */
+const FIRST_PAUSE_MS = 250;
+const MAX_PAUSE_MS = 60_000;
+/** Longer than the server's membership cache (5 minutes): after this the pauses start over. */
+const FORGET_REFUSALS_MS = 10 * 60_000;
+/** About five minutes of pauses. After that, "not registered" is taken as true. */
+const MAX_NOT_REGISTERED_CHECKS = 13;
+
 /**
  * The framework-free half of the login flow after sign-in: find the tenants of the signed-in
  * user, pick one automatically or ask, remember the choice, send it on every request and
@@ -47,6 +55,8 @@ export class TenantSession extends EventTarget {
   private _state: TenantState = { status: 'idle' };
   private tenants: TenantInfo[] = [];
   private loading: Promise<TenantState> | null = null;
+  private refusals = 0;
+  private lastRefusalAt = 0;
 
   constructor(options: TenantSessionOptions) {
     super();
@@ -67,12 +77,7 @@ export class TenantSession extends EventTarget {
 
   /** Loads the user's tenants and settles on a state. Calls made while loading share one request. */
   load(): Promise<TenantState> {
-    if (!this.loading) {
-      this.loading = this.doLoad().finally(() => {
-        this.loading = null;
-      });
-    }
-    return this.loading;
+    return this.loading ?? this.startLoad(0);
   }
 
   /**
@@ -123,22 +128,91 @@ export class TenantSession extends EventTarget {
     return () => this.removeEventListener('change', handler);
   }
 
-  private async doLoad(): Promise<TenantState> {
+  /**
+   * The server refused a request because of its tenant. Every automatic retry waits first, and longer
+   * each time: another server instance may answer from an old membership cache for minutes.
+   */
+  refused(code: string, sentTenantId: string | null): void {
+    // A late answer to a request of an earlier tenant says nothing about the current one.
+    if (this._state.status === 'loading' || sentTenantId !== this.currentTenantId) return;
+    if (code !== 'not_registered') {
+      if (this.tenants.length === 0) return;
+      if (this.tenants.length > 1) {
+        this.reset();
+        if (code === 'tenant_forbidden') this.recheckLater();
+        return;
+      }
+      this.forget();
+      this.tenants = []; // so that reset() cannot select the refused tenant during the pause
+    }
+    void this.startLoad(this.nextPause()).then(state => {
+      if (state.status === 'error' || (state.status === 'not-registered' && code === 'tenant_forbidden')) {
+        this.recheckLater();
+      }
+    });
+  }
+
+  private startLoad(pauseMs: number): Promise<TenantState> {
+    const run: Promise<TenantState> = this.doLoad(pauseMs).finally(() => {
+      if (this.loading === run) this.loading = null;
+    });
+    this.loading = run;
+    return run;
+  }
+
+  private async doLoad(pauseMs: number): Promise<TenantState> {
     this.setState({ status: 'loading' });
     try {
-      const response = await this.api.get<MyTenantsResponse>('me/tenants');
-      if (!response.registered || response.tenants.length === 0) {
-        this.tenants = [];
-        this.forget();
-        this.setState({ status: 'not-registered', displayName: response.displayName ?? null });
-      } else {
-        this.tenants = response.tenants;
-        this.settle();
-      }
+      if (pauseMs > 0) await new Promise(resolve => setTimeout(resolve, pauseMs));
+      this.apply(await this.api.get<MyTenantsResponse>('me/tenants'));
     } catch (error) {
       this.setState({ status: 'error', error });
     }
     return this._state;
+  }
+
+  private apply(response: MyTenantsResponse): void {
+    if (!response.registered || response.tenants.length === 0) {
+      this.tenants = [];
+      this.forget();
+      this.setState({ status: 'not-registered', displayName: response.displayName ?? null });
+    } else {
+      this.tenants = response.tenants;
+      this.settle();
+    }
+  }
+
+  private nextPause(): number {
+    const now = Date.now();
+    if (now - this.lastRefusalAt > FORGET_REFUSALS_MS) this.refusals = 0;
+    this.lastRefusalAt = now;
+    return Math.min(FIRST_PAUSE_MS * 2 ** this.refusals++, MAX_PAUSE_MS);
+  }
+
+  /** Reads the tenants again after a pause, without showing `loading`, unless the state changed meanwhile. */
+  private recheckLater(): void {
+    const before = this._state;
+    const pauseMs = this.nextPause();
+    if (before.status === 'not-registered' && this.refusals > MAX_NOT_REGISTERED_CHECKS) return;
+    setTimeout(() => void this.recheck(before), pauseMs);
+  }
+
+  private async recheck(before: TenantState): Promise<void> {
+    if (this._state !== before) return;
+    let response: MyTenantsResponse | null = null;
+    try {
+      response = await this.api.get<MyTenantsResponse>('me/tenants');
+    } catch {
+      // still failing: the state stays as it is
+    }
+    if (this._state !== before) return;
+    const found = response !== null && response.registered && response.tenants.length > 0;
+    if (response !== null && (found || before.status !== 'not-registered')) {
+      this.apply(response);
+      if (this._state.status === 'not-registered') this.recheckLater();
+    } else if (before.status !== 'selecting') {
+      this.recheckLater();
+    }
   }
 
   /** Picks the state from the loaded tenants and the remembered choice. */

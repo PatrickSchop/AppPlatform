@@ -302,6 +302,12 @@ public class SignalTests
     [InlineData("connectionString", "signals:connectionString=UseDevelopmentStorage=true")]
     [InlineData("pollIntervalMs", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:pollIntervalMs=10")]
     [InlineData("waitSeconds", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:waitSeconds=61")]
+    [InlineData("tableName", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:tableName=my-signals")]
+    [InlineData("tableName", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:tableName=ab")]
+    [InlineData("tableName", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:tableName=1signals")]
+    [InlineData("tableName", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:tableName=Tables")]
+    [InlineData("tableName", "signals:tableServiceUri=https://x.table.core.windows.net", "signals:tableName=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("not a valid storage connection string", "DEV_ENVIRONMENT=development", "signals:connectionString=x")]
     public async Task On_with_missing_or_invalid_settings_does_not_start_and_names_the_setting(string named, params string[] settings)
     {
         var error = await StartHost(["signals:enabled=true", .. settings], []);

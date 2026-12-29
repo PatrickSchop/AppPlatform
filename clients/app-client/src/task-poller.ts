@@ -260,6 +260,7 @@ export class TaskPoller extends EventTarget {
     }
     this.pollTimer = setTimeout(() => {
       this.pollTimer = null;
+      if (!this.running) return; // stopped while a read was in flight
       if (this.mayPoll()) {
         if (this.signals?.available) this.check(); // every slow refresh
         this.poll().finally(() => this.schedulePoll());

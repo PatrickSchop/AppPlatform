@@ -288,6 +288,7 @@ and `ResumeTaskAsync` are filtered to the caller's tenant automatically; a user 
 resumes another tenant's task, and a system task with no tenant is invisible to every user.
 
 `POST /api/tasks/check` runs the queued tasks of every tenant, each in its own tenant. It returns no task data.
+It needs a signed-in user, like the other task endpoints.
 
 `TaskExecutionManager` runs each claimed task in its own DI scope and resolves that task's
 tenant into the scope's `ITenantContext` before the handler is created. A handler therefore
@@ -341,8 +342,10 @@ packages only render its state.
 - The choice is remembered per app **and per account** in `localStorage`, so switching account never
   reuses another account's tenant.
 - Every request carries the tenant in `X-Tenant-Id` (`tenancy.header` in `/configuration.json`).
-- The server's answer is the truth: `tenant_required` and `tenant_forbidden` send the user back to
-  the picker, `not_registered` reloads the session. The request that got the error still fails.
+- The server's answer is the truth. `tenant_required` and `tenant_forbidden` send a user with several
+  tenants back to the picker; with one tenant, and after `not_registered`, the session reloads the tenants.
+  It waits before every retry, from a quarter of a second up to a minute, because another instance may
+  answer from an old cache. The request that got the error still fails.
 - Background task polling starts only once a tenant is selected, and follows tenant changes.
 
 Angular (`@patrickschop/app-client-angular`):

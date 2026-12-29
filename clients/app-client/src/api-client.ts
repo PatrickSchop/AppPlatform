@@ -8,10 +8,11 @@ export interface ApiClientOptions {
   /** Extra headers merged into every request, for example the selected tenant. */
   getHeaders?: () => Record<string, string>;
   /**
-   * Called with the status and the `error` code of a non-2xx JSON response, before the
-   * ApiError is thrown. The request that got the error still throws; recovery happens in the UI.
+   * Called with the status, the `error` code and the request headers of a non-2xx JSON response,
+   * before the ApiError is thrown. The request that got the error still throws; recovery happens in the UI.
+   * `headers` are those of the request, so the receiver can see which tenant was refused.
    */
-  onErrorCode?: (status: number, code: string) => void;
+  onErrorCode?: (status: number, code: string, headers: Headers) => void;
 }
 
 export class ApiError extends Error {
@@ -37,7 +38,7 @@ export class ApiClient implements PlatformApi {
   private fetchImpl: typeof fetch;
   private onUnauthorized: () => void;
   private getHeaders: () => Record<string, string>;
-  private onErrorCode: (status: number, code: string) => void;
+  private onErrorCode: (status: number, code: string, headers: Headers) => void;
 
   constructor(options: ApiClientOptions) {
     this.baseUrl = options.baseUrl;
@@ -110,7 +111,7 @@ export class ApiClient implements PlatformApi {
 
       const code = (body as { error?: unknown } | null)?.error;
       if (typeof code === 'string') {
-        this.onErrorCode(response.status, code);
+        this.onErrorCode(response.status, code, headers);
       }
 
       throw new ApiError(response.status, body);

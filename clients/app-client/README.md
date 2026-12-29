@@ -204,7 +204,7 @@ The `@azure/msal-browser` module is imported dynamically only when `AuthClient.c
 ## Features
 
 - **Zero external dependencies** at runtime
-- **Adaptive polling**: 1s while tasks run, 30s when idle, 10s boost after creation
+- **Task list**: with signals, read when a task changes and every 5 minutes. When signals are off or unavailable, polled: 1s while tasks run, 30s when idle, and 1s for 10 seconds after creation
 - **Error backoff**: doubles interval on consecutive failures (up to 5 minutes)
 - **Visibility aware**: stops polling when tab is hidden, refreshes immediately when shown
 - **Non-overlapping requests**: skips poll ticks while one is in flight

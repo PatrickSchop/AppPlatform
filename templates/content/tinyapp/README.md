@@ -233,6 +233,10 @@ With signals, a front-end hears within about a second that data changed. To turn
    from the constructor.
 5. In Azure, deploy `infra/app.bicep` with `signalsEnabled=true` before you deploy the code. It creates the table
    and sets the `signals__*` settings.
+6. In the front-end, reload on a signal: `onServerSignal('items', () => void this.load())` in the constructor of an
+   Angular component. While signals are off, this call throws.
+
+See [signals.md](https://github.com/PatrickSchop/AppPlatform/blob/main/docs/signals.md) in the platform repository.
 
 An app that registers a topic while signals are off, or turns them on without storage, does not start. The error
 names the setting.

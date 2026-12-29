@@ -149,6 +149,21 @@ The `GetHealth` endpoint (`/api/health`) is anonymous so that front-ends can pol
 
 ---
 
+## Signals
+
+`GET /api/signals/wait` tells a client that a topic changed, never what changed. The client sends topic names;
+the server adds the tenant and user from the request context, so a client cannot ask for those of someone else.
+Unknown topics are refused. The answer repeats the refused names, which is safe because names are limited to
+`a-z`, `0-9` and `-`. With signals off the endpoint answers 404. `/configuration.json` is public and says whether
+signals are on, but never where their table is.
+
+**Residual risk:** a signed-in user can open many waiting requests. That costs running time and occupies
+instances, as calling any other endpoint often does. A removed member can go on hearing that something changed
+for as long as the membership cache lasts (5 minutes) plus one wait. When the registry cannot be reached, the cache
+keeps answering for up to an hour (`tenancy:staleIfError`).
+
+---
+
 ## Code Review Checklist for Security
 
 When reviewing code or PRs:
@@ -160,3 +175,4 @@ When reviewing code or PRs:
 - [ ] SQL queries use parameterized commands, not string interpolation
 - [ ] `UsePlatform()` is called in `Program.cs` (sets up auth middleware)
 - [ ] No `IConfiguration.GetValue` or `IConfiguration["key"]` for secrets (use strongly-typed `IOptions<T>`)
+- [ ] A signal topic about tenant or user data has scope `Tenant` or `User`, not `App`

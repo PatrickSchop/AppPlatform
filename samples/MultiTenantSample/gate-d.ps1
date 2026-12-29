@@ -4,7 +4,7 @@
     running Functions host. Covers checklist rows 3-9, 11-13 and 15-16 from
     .plans/multi-tenancy-v1/step-MT-07-gate-d.md. Rows 1, 2, 10, 14, 17 and 18 need a
     migrate run, a metadata check, a SQL query, a manual config edit, or a second sample
-    respectively, and stay manual.
+    respectively, and stay manual. 15a is an extra check.
 
 .PARAMETER Token
     A bearer token for the operator's identity, e.g.
@@ -165,6 +165,10 @@ $expectedCount = (ConvertTo-JsonArray $rcProjects.Content).Count
 
 $r = Invoke-Api -Method POST -Path "/api/projects/count" -Headers $headerC
 $taskId = ($r.Content | ConvertFrom-Json).taskId
+
+# 15a: POST /api/tasks/check, no token -> 401
+$r = Invoke-Api -Method POST -Path "/api/tasks/check"
+Test-Check "15a: POST /api/tasks/check no token -> 401" { $r.StatusCode -eq 401 }
 
 # Reading tasks does not run them; this call does, and answers when they have finished.
 $null = Invoke-Api -Method POST -Path "/api/tasks/check" -Headers $headerC
