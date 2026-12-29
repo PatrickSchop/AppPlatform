@@ -28,6 +28,12 @@ public static class PlatformErrors
     public const string TaskTypeRequired = "task_type_required";
     public const string UnknownTaskType = "unknown_task_type";
 
+    // Signals
+    public const string InvalidTopics = "invalid_topics";
+    public const string UnknownTopic = "unknown_topic";
+    public const string SignalsDisabled = "signals_disabled";
+    public const string SignalsUnavailable = "signals_unavailable";
+
     // Database endpoint
     public const string ApiMigrationDisabled = "api_migration_disabled";
     public const string MigrationFailed = "migration_failed";

@@ -11,6 +11,9 @@ internal sealed class MemorySignalTransport : ISignalTransport
 
     public volatile bool Down;
 
+    /// <summary>When set, answers the polls' read of the change marker, so that a test decides when and how it ends.</summary>
+    public Func<Task<string?>>? MarkerRead { get; set; }
+
     public Task PublishAsync(SignalKey key, string version, CancellationToken ct)
     {
         FailWhenDown();
@@ -22,7 +25,7 @@ internal sealed class MemorySignalTransport : ISignalTransport
     public Task<string?> ReadChangeMarkerAsync(CancellationToken ct)
     {
         FailWhenDown();
-        return Task.FromResult(_marker);
+        return MarkerRead?.Invoke() ?? Task.FromResult(_marker);
     }
 
     public Task<IReadOnlyDictionary<SignalKey, string>> ReadVersionsAsync(

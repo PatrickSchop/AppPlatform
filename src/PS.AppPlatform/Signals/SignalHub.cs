@@ -112,6 +112,7 @@ public sealed class SignalHub(ISignalTransport transport, IOptions<SignalOptions
 
         while (true)
         {
+            Waiter[] present;
             lock (_lock)
             {
                 if (_waiters.Count == 0)
@@ -119,6 +120,7 @@ public sealed class SignalHub(ISignalTransport transport, IOptions<SignalOptions
                     _polling = false;
                     return;
                 }
+                present = [.. _waiters];
             }
 
             try
@@ -136,8 +138,10 @@ public sealed class SignalHub(ISignalTransport transport, IOptions<SignalOptions
             catch (Exception ex)
             {
                 // Never let clients wait for signals that cannot arrive. They back off and ask again.
+                // Only those present when this poll began: a client that came later has read the store
+                // itself, and the next poll serves it or ends its wait.
                 logger.LogError(ex, "Could not poll for signals; ending the waits on this instance");
-                foreach (var waiter in Snapshot())
+                foreach (var waiter in present)
                 {
                     waiter.Fail(new SignalsUnavailableException(ex));
                 }

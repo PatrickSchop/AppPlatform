@@ -107,7 +107,7 @@ Then run the .NET block of the standard commands, and:
 grep -c "ScheduledTaskCheck" apps/Management/bin/Release/net10.0/functions.metadata    # prints 0
 ```
 
-**Expected:** build 0 warnings; tests 97 and 311 passed, 0 skipped.
+**Expected:** build 0 warnings; tests 97 and 312 passed, 0 skipped.
 
 ## Done when
 

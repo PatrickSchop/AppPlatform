@@ -51,6 +51,17 @@ public sealed class ConfigurationEndpoints : IConfigurationEndpoints
                 };
             }
 
+            // Tells the client whether it may wait for signals. Only this value: the other settings are private.
+            if (result.ContainsKey("signals"))
+            {
+                _logger.LogWarning("webApp:signals is reserved by the platform and will be overwritten");
+            }
+
+            result["signals"] = new Dictionary<string, object>
+            {
+                ["enabled"] = _configuration.GetValue<bool>("signals:enabled")
+            };
+
             return Task.FromResult<IActionResult>(new OkObjectResult(result));
         }
         catch (Exception ex)

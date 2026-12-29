@@ -3,8 +3,8 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 3 of 11. **Next action:** P03 executor
-(`runs/P03/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 4 of 11. **Next action:** P04 executor
+(`runs/P04/01-exec-a1`, level light), then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -18,8 +18,8 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 |---|---|---|---|---|
 | P01 | done | this commit | - (no product code) | **D3 confirmed.** Results: [P01-results.md](client-signals-v1/P01-results.md). Planner SPLIT into 6 executor runs, all standard, all attempt 1; review `08-verify` ACHIEVED. Azure resources deleted. |
 | P01b | done | this commit | 97 / 251 / not run / not run / not run (CI runs the clients) | .NET 10. Executor `01-exec-a1` (standard, from start.patch) COMPLETE; planner skipped; review `03-verify-a2` ACHIEVED. |
-| P02 | done | this commit | 97 / 283 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
-| P03 | not started | | | |
+| P02 | done | dcbe506 | 97 / 283 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
+| P03 | done | this commit | 97 / 304 / - / - / - | Executor `01-exec-a1` (light, from start.patch) COMPLETE; `05-exec-a2` repaired a race in `SignalHub` from P02; review `06-verify-a2` ACHIEVED. |
 | P04 | not started | | | |
 | P05 | not started | | | |
 | P06 | not started | | | |
@@ -88,3 +88,18 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
   hard limit and saved no report; the controller took the unchanged text from the session. Cost: minimax-m3.1-flash, 0.04 usd.
   Cause: a recursive search through `.plans/client-signals-v1/runs/`, with the large scratch copies, went on in the
   background. Prompts now forbid that. The same cause overwrote the report of `06-review`.
+- 2026-12-29: P02 published as dcbe506, CI run 52506706619 passed (with Azurite). P03 executor `01-exec-a1` started.
+- 2026-12-29: P03 executor `01-exec-a1` COMPLETE: tests 97 / 303, 0 skipped, template test passed. On a running SampleApp
+  the endpoint answers JSON with signals off (404) and on (400 for an unknown topic). A local host also needs Azurite's
+  blob and queue services (10000, 10001), not only the table service. Cost: minimax-m3.1-flash, 0.03 usd.
+- 2026-12-29: P03 status review `02-verify` TIMEOUT without a report: it studied a test that fails now and then,
+  `Unreachable_store_ends_a_wait_with_an_error` (from P02; 3 of about 10 runs with both test projects at once). Probably a race in
+  `SignalHub`: a poll that began before a client came ends its wait too. Everything else it checked was right. Back to
+  the planner (`04-plan-a2`). Cost: see `02-verify.or-usage.txt`.
+- 2026-12-29: P03 planner `04-plan-a2`: EXECUTE, light. The race is in the product (`SignalHub.PollAsync`), the test is right.
+  A failed poll will end only the waits that were there when it began; a new test proves it. One more platform test:
+  P03 and P04 304, P05 to P09 312. Only these counts changed in the step documents, so no new consistency review.
+- 2026-12-29: P03 executor `05-exec-a2` COMPLETE: the new test failed before the repair and passes after it; tests 97 / 304,
+  and ten runs of both projects at once without a failure. Cost: minimax-m3.1-flash, 0.01 usd (planner: opus).
+- 2026-12-29: P03 status review `06-verify-a2` ACHIEVED. For P09: `signals:waitSeconds` may be 1 to 60; 30 is the default, not a
+  hard limit. Cost: minimax-m3.1-flash, 0.01 usd.

@@ -17,6 +17,7 @@ public static class EndpointsServiceBuilder
         services.AddScoped<IBackgroundTaskEndpoints, BackgroundTaskEndpoints>();
         services.AddScoped<IDatabaseEndpoints, DatabaseEndpoints>();
         services.AddScoped<IStaticContentEndpoints, StaticContentEndpoints>();
+        services.AddScoped<ISignalEndpoints, SignalEndpoints>();
     }
 }
 

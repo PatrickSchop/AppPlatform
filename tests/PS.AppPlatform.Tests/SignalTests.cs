@@ -220,6 +220,34 @@ public class SignalTests
         Assert.Single(await wait);
     }
 
+    [Fact]
+    public async Task Failed_poll_does_not_end_the_wait_of_a_client_that_came_later()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transport = new MemorySignalTransport
+        {
+            MarkerRead = () =>
+            {
+                started.TrySetResult();
+                return answer.Task;
+            }
+        };
+        await using var host = Host(transport: transport);
+
+        var early = Wait(host, Key(Notes, TenantA), Long);
+        await started.Task.WaitAsync(Long);
+        var late = Wait(host, Key(Notes, TenantB), Long); // the poll for the first client is still reading
+
+        transport.MarkerRead = null; // the next poll reads normally
+        answer.SetException(new IOException("down"));
+        await Assert.ThrowsAsync<SignalsUnavailableException>(() => early);
+
+        // Written to the store only, without waking this instance: the next poll has to deliver it.
+        await transport.PublishAsync(Key(Notes, TenantB), "1", CancellationToken.None);
+        Assert.Equal("1", Assert.Single(await late).Value);
+    }
+
     /// <summary>Starts a real host with these settings ("key=value") and topics.</summary>
     private static async Task<Exception?> StartHost(
         string[] settings, SignalTopic[] topics, TenancyMode mode = TenancyMode.Multi, Action<IServiceProvider>? whenStarted = null)

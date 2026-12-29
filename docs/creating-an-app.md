@@ -147,6 +147,8 @@ Two sections, for two different audiences. Do not mix them up:
 You do not set `webApp:tenancy`: the platform adds it to `/configuration.json` from the `tenancy`
 settings, and the SPA reads it to decide whether to run the tenant flow.
 
+The same goes for `webApp:signals`: it tells the client whether the app uses signals (`signals:enabled`).
+
 ### Front-end
 
 ```powershell

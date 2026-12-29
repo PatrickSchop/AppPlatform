@@ -282,7 +282,7 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 grep -c "P01-NUMBERS" docs/signals.md        # prints 0
 ```
 
-**Expected:** 97 and 311 (.NET, 0 skipped); 115, 57 and 25 (clients). Tests for review findings come on top.
+**Expected:** 97 and 312 (.NET, 0 skipped); 115, 57 and 25 (clients). Tests for review findings come on top.
 
 ## Done when
 

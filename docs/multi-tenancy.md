@@ -165,6 +165,8 @@ tenant flow before it has a token:
 An app-supplied `webApp:tenancy` key is overwritten (and logged as a warning) — that key is
 reserved by the platform. In mode `None` the key is omitted entirely.
 
+The platform also adds `"signals": { "enabled": true | false }`, in every mode. That key is reserved too.
+
 ## Tenant-aware data
 
 ### Entity base class

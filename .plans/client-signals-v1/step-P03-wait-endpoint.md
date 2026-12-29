@@ -517,7 +517,7 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
 **Expected:**
 - build: 0 warnings;
 - Management.Tests: 97 passed. `FunctionPolicyTests` must pass unchanged: the new function has no opt-out;
-- PS.AppPlatform.Tests: 303 passed, 0 skipped (20 new).
+- PS.AppPlatform.Tests: 304 passed, 0 skipped (21 new).
 
 ## Done when
 
@@ -525,6 +525,8 @@ bash templates/test-template.sh | tail -1    # prints: All tenancy variants and 
       `A_tenant_in_the_query_changes_nothing` pass.
 - [ ] `Off_answers_404_and_opens_no_table`, `Unreachable_store_answers_503` and
       `Configuration_tells_the_client_whether_signals_are_on` pass.
+- [ ] `Failed_poll_does_not_end_the_wait_of_a_client_that_came_later` passes: a failed poll ends only the waits
+      that were there when it began (repair of `SignalHub` from P02).
 - [ ] CI is green, including the template job.
 
 ## Commit
