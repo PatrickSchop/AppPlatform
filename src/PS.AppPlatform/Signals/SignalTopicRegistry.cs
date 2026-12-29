@@ -6,7 +6,7 @@ using PS.AppPlatform.Tenancy;
 namespace PS.AppPlatform.Signals;
 
 /// <summary>The topics clients may wait for. Anything else is refused.</summary>
-public sealed class SignalTopicRegistry
+internal sealed class SignalTopicRegistry
 {
     private readonly Dictionary<string, SignalTopic> _topics = new(StringComparer.Ordinal);
 

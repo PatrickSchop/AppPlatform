@@ -3,7 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** P10 run 2 (`runs/P10/03-publish`), then run 2b (`04-exec-2b-a1`) and the final review, then on to P10 without stopping (approved by the operator on 2026-12-29, container
+**Updated:** 2026-12-29. **Tasks done:** 10 of 11. **Next action:** `runs/FINAL/07-publish`, then P10 run 3, then on to P10 without stopping (approved by the operator on 2026-12-29, container
 plan D10).
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
@@ -25,7 +25,7 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 | P07 | done | 952c6a0 | - / - / 106 / 56 / 24 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P08 | done | 41a2b1d | - / - / 115 / 57 / 25 | Executor `01-exec-a1` (light, from start.patch) COMPLETE; planner skipped; review `02-verify` ACHIEVED. |
 | P09 | done | f8063bc | 97 / 319 / 129 / 57 / 25 | SPLIT into a (page, documents, local check), b (security review), c1 to c3 (repair of F1 to F3, record); one commit. Review record: [P09-review.md](client-signals-v1/P09-review.md). |
-| P10 | publishing (run 2: branch only) |  | 97 / 319 / 129 / 57 / 25 | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
+| P10 | final review repair (publishing) | 1de37cb | 97 / 320 / 138 / 57 / 25 | approval given in advance (D10); several publisher runs, and a wait of 90 minutes by the controller |
 
 ## Open points
 
@@ -161,3 +161,26 @@ Work happens on branch `client-signals-v1`: a push to `main` would deploy the ma
 - 2026-12-29: P10 run 1 executor `02-exec-1-a1` COMPLETE: 0.4.0 everywhere, 0 warnings, 97 / 319 / 129 / 57 / 25,
   template test passed. For the review: the added sentence in the Azure row of docs/signals.md misses a full stop
   before it. Cost: minimax-m3.1-flash, 0.02 usd.
+- 2026-12-29: P10 run 2 publisher `03-publish`: 1de37cb on the branch, see its report for CI. Run 2b started. The
+  final review is prepared in two parts, server and client, because of the size of the change.
+- 2026-12-29: P10 run 2b executor `04-exec-2b-a1` COMPLETE: all 13 cases of the self-test as expected against the
+  final client. Final review, server part, started.
+- 2026-12-29: Final review, server part (`runs/FINAL/01-review-server`) ended; its findings are recorded together with
+  those of the client part.
+- 2026-12-29: Final review complete (`runs/FINAL/01-review-server`, `02-review-client`): no `must`. Seven `should`: S1
+  internal types are public; S2 the template README advises a bicep deployment that wipes app settings; S3 a cancelled
+  request drops the signal of a saved change; S4 a task from a refill can have only 3 minutes; C1 a listener is never
+  called when the first wait fails; C2 any 404 turns signals off until reload; C3 a queued task can wait 5 minutes for
+  the next read. Repaired before the release where sensible, because S1 cannot be changed later and nothing is
+  published yet.
+- 2026-12-29: Planner `runs/FINAL/03-plan-fix`: all seven findings are real. S1, S2, S3, C1, C2 and C3 are repaired,
+  S4 is documented (no test covers that refilling stops after 2 minutes). Accepted: after 401, 403 or 409 a listener
+  gets its first call only when a wait succeeds or the user returns; a wait whose connection hangs ends after 75 s and
+  is no failure; the `ct` of `RaiseAsync` stays but does not stop the write. Expected: 97 / 320 / 138 / 57 / 25. The
+  self-test is repeated.
+- 2026-12-29: Final review repair, run 1 executor `04-exec-r1-a1` COMPLETE: the 6 named tests failed before and pass
+  after; 0 warnings, 97 / 320 / 138 / 57 / 25. The four internal types are no longer public. Run 2 (template test and
+  self-test) started.
+- 2026-12-29: Final review repair, run 2 executor `05-exec-r2-a1` COMPLETE: template test passed, all 13 cases of the
+  self-test as expected. Status review started.
+- 2026-12-29: Final review repair, status review `06-verify` ACHIEVED. Publishing with `07-publish`.

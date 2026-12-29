@@ -13,6 +13,12 @@
 /// stuck permanently.
 /// </para>
 /// <para>
+/// A check starts queued tasks for up to 2 minutes, within one function call. With the default
+/// functionTimeout of 5 minutes a task can therefore have only about 3 minutes, and reporting progress
+/// does not extend that. A task that is cut off runs again from the start after its lease expires. Let a
+/// handler finish within 3 minutes, or make it safe to run again.
+/// </para>
+/// <para>
 /// Handlers must explicitly complete the task by calling context.CompleteAsync() or leave it paused by
 /// calling context.EndWithoutCompletingAsync(). If a handler returns without calling either,
 /// the task is marked Failed automatically.

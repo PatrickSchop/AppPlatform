@@ -59,6 +59,7 @@ export class TaskPoller extends EventTarget {
   private signalRefreshMs: number;
   private unsubscribe: (() => void) | null = null;
   private releaseHold: (() => void) | null = null;
+  private recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly tasks!: readonly BackgroundTask[];
 
@@ -105,6 +106,10 @@ export class TaskPoller extends EventTarget {
     if (this.expectTaskStartTimer !== null) {
       clearTimeout(this.expectTaskStartTimer);
       this.expectTaskStartTimer = null;
+    }
+    if (this.recheckTimer !== null) {
+      clearTimeout(this.recheckTimer);
+      this.recheckTimer = null;
     }
     this.updateHold();
   }
@@ -182,9 +187,11 @@ export class TaskPoller extends EventTarget {
         this.check();
       }
       const tasks = await reading;
-      if (tasks.some(t => t.status === 'New' || t.status === 'Resumed') && Date.now() - this.lastCheckAt >= RECHECK_MS) {
+      const queued = tasks.some(t => t.status === 'New' || t.status === 'Resumed');
+      if (queued && Date.now() - this.lastCheckAt >= RECHECK_MS) {
         this.check(); // still queued: the server had no free slot, or nobody asked it
       }
+      this.scheduleRecheck(queued);
       this._tasks = tasks.sort((a, b) =>
         new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime()
       );
@@ -205,6 +212,17 @@ export class TaskPoller extends EventTarget {
       this.pollAgain = false;
       await this.poll();
     }
+  }
+
+  /** No signal comes for a queued task that nobody runs, so read again soon. Without signals the poll timer does that. */
+  private scheduleRecheck(queued: boolean): void {
+    if (this.recheckTimer !== null) clearTimeout(this.recheckTimer);
+    this.recheckTimer = null;
+    if (!queued || !this.running || !this.signals?.available) return;
+    this.recheckTimer = setTimeout(() => {
+      this.recheckTimer = null;
+      if (this.mayPoll()) void this.poll();
+    }, RECHECK_MS);
   }
 
   private updatePollingInterval(): void {

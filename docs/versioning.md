@@ -72,6 +72,8 @@ off by default, and an app that does not use them gets no table.
   tries. `onErrorCode` of `ApiClient` gets the request headers as a third argument.
 - `MultiTenantSample` no longer lists `CheckTasks` under `authentication:anonymousFunctions`. Remove it from an app that
   copied it: the client sends its token.
+- One check runs queued tasks one after another, and starts new ones for up to 2 minutes. With a `functionTimeout` of
+  5 minutes a task can have only about 3. Let a handler finish within 3 minutes, or make it safe to run again.
 
 **To turn signals on in an existing app:** before you deploy code that registers a topic, add two app settings:
 `signals__enabled` = `true` and `signals__tableServiceUri` = `https://<app>storage.table.core.windows.net`. The app

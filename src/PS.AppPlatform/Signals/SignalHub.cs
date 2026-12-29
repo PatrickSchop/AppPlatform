@@ -4,18 +4,15 @@ using Microsoft.Extensions.Options;
 namespace PS.AppPlatform.Signals;
 
 /// <summary>The store of the signals cannot be reached, so a wait would miss changes.</summary>
-public sealed class SignalsUnavailableException(Exception inner)
+internal sealed class SignalsUnavailableException(Exception inner)
     : Exception("The signal store cannot be reached.", inner);
 
 /// <summary>
 /// Singleton that holds the waiting clients of this instance. While at least one client waits, one loop
 /// polls the transport for all of them; it stops with the last one, so an unused app does nothing.
 /// </summary>
-public sealed class SignalHub(ISignalTransport transport, IOptions<SignalOptions> options, ILogger<SignalHub> logger)
+internal sealed class SignalHub(ISignalTransport transport, IOptions<SignalOptions> options, ILogger<SignalHub> logger)
 {
-    /// <summary>The version of a topic that was never raised.</summary>
-    public const string NeverRaised = "0";
-
     private static readonly IReadOnlyDictionary<SignalKey, string> Nothing = new Dictionary<SignalKey, string>();
 
     private readonly Lock _lock = new();

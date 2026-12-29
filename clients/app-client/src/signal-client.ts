@@ -42,6 +42,8 @@ export class SignalClient extends EventTarget implements PlatformSignals {
   private readonly listeners = new Map<string, Set<() => void>>();
   private readonly versions = new Map<string, string>();
   private readonly refused = new Set<string>();
+  /** Topics whose listeners were called since the last subscription or reset. */
+  private readonly notified = new Set<string>();
 
   private holds = 0;
   private lastActivityAt = Date.now();
@@ -101,6 +103,7 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     entries.add(entry);
     // Without a known version the server answers at once, which calls the listener the first time.
     this.versions.delete(topic);
+    this.notified.delete(topic);
     this.restart();
 
     return () => {
@@ -128,6 +131,7 @@ export class SignalClient extends EventTarget implements PlatformSignals {
   /** Forgets all versions and starts again. Call it when the tenant changes. */
   reset(): void {
     this.versions.clear();
+    this.notified.clear();
     this.restart();
   }
 
@@ -248,8 +252,9 @@ export class SignalClient extends EventTarget implements PlatformSignals {
   }
 
   private handleError(error: unknown): number {
-    if (error instanceof ApiError && error.status === 404) {
+    if (error instanceof ApiError && error.code === 'signals_disabled') {
       this.setHealth(false, this.failures); // signals were turned off after this page loaded
+      this.notifyFirst();
       return 0;
     }
     if (error instanceof ApiError && error.code === 'unknown_topic') {
@@ -261,6 +266,8 @@ export class SignalClient extends EventTarget implements PlatformSignals {
       }
     }
     this.setHealth(true, this.failures + 1);
+    // Refused: reading the data would be refused too, and the sign-in or tenant handling is already at work.
+    if (!(error instanceof ApiError && [401, 403, 409].includes(error.status))) this.notifyFirst();
     // Half fixed, half random, so that clients do not all return at the same moment.
     const backoff = Math.min(1_000 * 2 ** (this.failures - 1), MAX_BACKOFF_MS);
     return backoff / 2 + Math.random() * (backoff / 2);
@@ -273,7 +280,15 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     if (this.available !== before) this.dispatchEvent(new Event('availability'));
   }
 
+  /** Waiting fails, but a page that loads its data in the listener must still get its first call. */
+  private notifyFirst(): void {
+    for (const topic of this.topics()) {
+      if (!this.notified.has(topic)) this.notify(topic);
+    }
+  }
+
   private notify(topic: string): void {
+    this.notified.add(topic);
     for (const listener of [...(this.listeners.get(topic) ?? [])]) {
       try {
         listener();

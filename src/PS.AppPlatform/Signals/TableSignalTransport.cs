@@ -54,7 +54,7 @@ internal sealed class TableSignalTransport : ISignalTransport
         IReadOnlyCollection<SignalKey> keys, CancellationToken ct)
     {
         var rows = await Task.WhenAll(keys.Distinct().Select(async key => (key, version: await ReadAsync(key, ct))));
-        return rows.ToDictionary(r => r.key, r => r.version ?? SignalHub.NeverRaised);
+        return rows.ToDictionary(r => r.key, r => r.version ?? ISignalTransport.NeverRaised);
     }
 
     private async Task<string?> ReadAsync(SignalKey key, CancellationToken ct)

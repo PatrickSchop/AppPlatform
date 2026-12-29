@@ -4,7 +4,7 @@ namespace PS.AppPlatform.Signals;
 /// Tells waiting front-ends that a topic changed. Call it after the database commit. A signal carries
 /// no data: the client reads the change through the normal, authorized endpoint. Neither method throws;
 /// a failure is logged, and clients then see the change at their next slow refresh. When signals are off
-/// (signals:enabled) they do nothing.
+/// (signals:enabled) they do nothing. Cancelling the token does not stop the write: the change is already saved.
 /// </summary>
 public interface ISignalPublisher
 {

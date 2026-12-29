@@ -10,7 +10,7 @@ start.
 
 | Where | What |
 |---|---|
-| Azure | deploy `infra/app.bicep` with `signalsEnabled=true`, before the code. It creates the table and sets `signals__enabled` and `signals__tableServiceUri` For an existing app, set these two settings by hand instead: deploying the bicep again replaces all app settings. |
+| Azure | deploy `infra/app.bicep` with `signalsEnabled=true`, before the code. It creates the table and sets `signals__enabled` and `signals__tableServiceUri`. For an existing app, set these two settings by hand instead: deploying the bicep again replaces all app settings. |
 | Local development | in `appsettings.development.json`: `"signals": { "enabled": true, "connectionString": "UseDevelopmentStorage=true" }`. Azurite must run: signals use its table service (port 10002), and the Functions host its blob and queue services (10000, 10001). |
 
 | Situation | What happens |
@@ -62,7 +62,7 @@ The platform raises `tasks` itself; `TaskPoller` follows it.
 ## What to expect
 
 - Several quick changes may arrive as one signal. Always read the current state.
-- Delivery is not guaranteed. The listener also runs once shortly after subscribing, and when the user returns to
+- Delivery is not guaranteed. The listener also runs once shortly after subscribing, also when waiting fails, and when the user returns to
   the tab. Do not use signals for messages that must arrive.
 
 ## Settings

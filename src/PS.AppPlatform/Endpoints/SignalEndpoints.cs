@@ -13,7 +13,7 @@ namespace PS.AppPlatform.Endpoints;
 /// not touch the database: waiting clients would keep a serverless database awake. The hub is resolved only
 /// when signals are on, because it opens the table.
 /// </summary>
-public sealed class SignalEndpoints(
+internal sealed class SignalEndpoints(
     SignalTopicRegistry registry,
     IOptions<SignalOptions> options,
     IServiceProvider services,

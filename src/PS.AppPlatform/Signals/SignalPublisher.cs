@@ -22,16 +22,15 @@ internal sealed class SignalPublisher(
     public Task RaiseAsync(SignalTopic topic, CancellationToken ct = default)
     {
         var context = services.GetService<ITenantContext>();
-        return RaiseAsync(topic, SignalKey.Resolve(topic, _mode, context?.TenantId, context?.UserId), ct);
+        return RaiseAsync(topic, SignalKey.Resolve(topic, _mode, context?.TenantId, context?.UserId));
     }
 
     public Task RaiseAsync(SignalTopic topic, SignalTarget target, CancellationToken ct = default) =>
         RaiseAsync(
             topic,
-            target.Scope == topic.Scope ? SignalKey.Resolve(topic, _mode, target.Id, target.Id) : null,
-            ct);
+            target.Scope == topic.Scope ? SignalKey.Resolve(topic, _mode, target.Id, target.Id) : null);
 
-    private async Task RaiseAsync(SignalTopic topic, SignalKey? key, CancellationToken ct)
+    private async Task RaiseAsync(SignalTopic topic, SignalKey? key)
     {
         if (!options.Value.Enabled)
         {
@@ -49,8 +48,8 @@ internal sealed class SignalPublisher(
         var version = Guid.NewGuid().ToString("N");
         try
         {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(WriteTimeout);
+            // Not the caller's token: the change is already committed, so others must hear of it.
+            using var limit = new CancellationTokenSource(WriteTimeout);
             await services.GetRequiredService<ISignalTransport>().PublishAsync(k, version, limit.Token);
 
             // After the write: a client woken here asks again at once, and must then find this version.

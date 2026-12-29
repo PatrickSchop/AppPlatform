@@ -16,6 +16,7 @@ internal sealed class MemorySignalTransport : ISignalTransport
 
     public Task PublishAsync(SignalKey key, string version, CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         FailWhenDown();
         _versions[key] = version;
         _marker = version;
@@ -33,7 +34,7 @@ internal sealed class MemorySignalTransport : ISignalTransport
     {
         FailWhenDown();
         return Task.FromResult<IReadOnlyDictionary<SignalKey, string>>(
-            keys.Distinct().ToDictionary(k => k, k => _versions.GetValueOrDefault(k, SignalHub.NeverRaised)));
+            keys.Distinct().ToDictionary(k => k, k => _versions.GetValueOrDefault(k, ISignalTransport.NeverRaised)));
     }
 
     private void FailWhenDown()

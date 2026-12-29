@@ -62,7 +62,7 @@ public class SignalTests
         SignalKey.Resolve(topic, TenancyMode.Multi, tenantId, userId)!.Value;
 
     private static Task<IReadOnlyDictionary<SignalKey, string>> Wait(
-        ServiceProvider host, SignalKey key, TimeSpan timeout, string known = SignalHub.NeverRaised, CancellationToken ct = default) =>
+        ServiceProvider host, SignalKey key, TimeSpan timeout, string known = ISignalTransport.NeverRaised, CancellationToken ct = default) =>
         host.GetRequiredService<SignalHub>().WaitAsync(new Dictionary<SignalKey, string> { [key] = known }, timeout, ct);
 
     private static async Task Until(Func<bool> condition)
@@ -84,7 +84,7 @@ public class SignalTests
         await Raise(host, Notes, TenantA);
 
         var changed = await wait;
-        Assert.NotEqual(SignalHub.NeverRaised, Assert.Single(changed).Value);
+        Assert.NotEqual(ISignalTransport.NeverRaised, Assert.Single(changed).Value);
     }
 
     [Fact]
@@ -140,6 +140,18 @@ public class SignalTests
         await scope.ServiceProvider.GetRequiredService<ISignalPublisher>().RaiseAsync(Notes, SignalTarget.Tenant(TenantA));
 
         Assert.Single(await wait);
+    }
+
+    [Fact]
+    public async Task Cancelled_request_still_raises_the_signal()
+    {
+        await using var host = Host();
+        await using var scope = host.CreateAsyncScope();
+
+        await scope.ServiceProvider.GetRequiredService<ISignalPublisher>()
+            .RaiseAsync(Notes, SignalTarget.Tenant(TenantA), new CancellationToken(canceled: true));
+
+        Assert.Single(await Wait(host, Key(Notes, TenantA), Long));
     }
 
     [Theory]

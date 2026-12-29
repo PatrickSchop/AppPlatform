@@ -251,4 +251,60 @@ describe('SignalClient', () => {
     await tick();
     expect(s.requests).toHaveLength(1);
   });
+
+  it.each([
+    ['503', 503, { error: 'signals_unavailable' }],
+    ['404, signals are off', 404, { error: 'signals_disabled' }],
+  ])('calls a listener once when waiting fails: %s', async (_, status, body) => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const s = make();
+    const listener = vi.fn();
+    client.subscribe('notes', listener);
+    await tick();
+    s.last().answer(json(body, status));
+    await tick();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    await tick(1_000);
+    s.last().answer(json(body, status));
+    await tick();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls a listener again after reset when waiting still fails', async () => {
+    const s = make();
+    const listener = vi.fn();
+    client.subscribe('notes', listener);
+    await tick();
+    s.last().fail();
+    await tick();
+    client.reset();
+    await tick();
+    s.last().fail();
+    await tick();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([401, 403, 409])('does not call a listener when the wait is refused with %i', async status => {
+    const s = make();
+    const listener = vi.fn();
+    client.subscribe('notes', listener);
+    await tick();
+    s.last().answer(json({ error: 'refused' }, status));
+    await tick();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('goes on after a 404 that does not say that signals are off', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const s = make();
+    client.subscribe('notes', () => {});
+    await tick();
+    s.last().answer(json({ error: 'not_found' }, 404));
+    await tick(999);
+    expect(s.requests).toHaveLength(1);
+    expect(client.available).toBe(true);
+    await tick(1);
+    expect(s.requests).toHaveLength(2);
+  });
 });

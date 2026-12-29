@@ -176,4 +176,38 @@ describe('TaskPoller with signals', () => {
     expect(signals.listener).toBeNull();
     expect(signals.holds).toBe(0);
   });
+
+  it('asks again after 5 seconds while a task is queued', async () => {
+    tasks = [task('New')];
+    signals.listener!();
+    await tick();
+    expect(checks()).toBe(1);
+
+    await tick(5_000);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(checks()).toBe(2);
+
+    tasks = [task('Completed')];
+    await tick(5_000);
+    expect(get).toHaveBeenCalledTimes(3);
+    await tick(MINUTE);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(checks()).toBe(2);
+  });
+
+  it('does not ask again for a queued task while the user is away or after stop', async () => {
+    tasks = [task('New')];
+    signals.listener!();
+    await tick();
+    signals.present = false;
+    await tick(MINUTE);
+    expect(get).toHaveBeenCalledTimes(1);
+
+    signals.present = true;
+    signals.listener!();
+    await tick();
+    poller.stop();
+    await tick(MINUTE);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
 });

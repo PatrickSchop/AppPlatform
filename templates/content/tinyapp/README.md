@@ -233,6 +233,10 @@ With signals, a front-end hears within about a second that data changed. To turn
    from the constructor.
 5. In Azure, deploy `infra/app.bicep` with `signalsEnabled=true` before you deploy the code. It creates the table
    and sets the `signals__*` settings.
+   For an app that is already deployed, set `signals__enabled` = `true` and `signals__tableServiceUri` =
+   `https://<app>storage.table.core.windows.net` by hand instead: deploying the bicep again replaces all app settings.
+   If you do deploy it again, pass all the app's own parameters, always include `signalsEnabled=true`, and set again
+   every setting that was added by hand.
 6. In the front-end, reload on a signal: `onServerSignal('items', () => void this.load())` in the constructor of an
    Angular component. While signals are off, this call throws.
 
