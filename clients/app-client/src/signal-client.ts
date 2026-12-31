@@ -1,5 +1,5 @@
 import { ApiError } from './api-client.js';
-import type { PlatformApi, PlatformSignals } from './contracts.js';
+import type { PlatformApi, PlatformSignals, SignalSubscribeOptions } from './contracts.js';
 
 export interface SignalClientOptions {
   api: PlatformApi;
@@ -9,10 +9,18 @@ export interface SignalClientOptions {
   canWait?: () => boolean;
   /** Stop waiting this long after the user's last activity. Default 5 minutes. */
   idleAfterMs?: number;
+  /** Wait without signing in. Only for resource topics that allow it; at most 5 topics. Default false. */
+  anonymous?: boolean;
 }
 
 interface WaitResponse {
   topics?: Record<string, string>;
+}
+
+/** One subscription: the listener and the headers that go with it. */
+interface Subscription {
+  listener: () => void;
+  headers?: () => Record<string, string>;
 }
 
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const;
@@ -30,6 +38,9 @@ const FAILURES_UNTIL_UNAVAILABLE = 3;
  * Tells the app that something changed on the server. One long-polling request covers all topics. It
  * waits only while the tab is visible and the user was active recently, or while someone holds it open.
  *
+ * When the server refuses a topic, the listener of that topic is called once and waiting for that topic
+ * stops, until it is subscribed again or reset() is called.
+ *
  * Events: `return` when the user comes back after being away; `availability` when {@link available} changes.
  */
 export class SignalClient extends EventTarget implements PlatformSignals {
@@ -38,10 +49,14 @@ export class SignalClient extends EventTarget implements PlatformSignals {
   private readonly api: PlatformApi;
   private readonly canWait: () => boolean;
   private readonly idleAfterMs: number;
+  private readonly anonymous: boolean;
 
-  private readonly listeners = new Map<string, Set<() => void>>();
+  private readonly listeners = new Map<string, Set<Subscription>>();
   private readonly versions = new Map<string, string>();
+  /** Topics the server does not know. They stay refused for the life of the page. */
   private readonly refused = new Set<string>();
+  /** Topics the app's resolver refused. Asked for again after a new subscription or a reset. */
+  private readonly refusedByApp = new Set<string>();
   /** Topics whose listeners were called since the last subscription or reset. */
   private readonly notified = new Set<string>();
 
@@ -63,6 +78,7 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     this.enabled = options.enabled;
     this.canWait = options.canWait ?? (() => true);
     this.idleAfterMs = options.idleAfterMs ?? 5 * 60_000;
+    this.anonymous = options.anonymous ?? false;
     this._present = !document.hidden;
     if (!this.enabled) return;
 
@@ -87,14 +103,17 @@ export class SignalClient extends EventTarget implements PlatformSignals {
    * Calls the listener when the topic changed: once shortly after subscribing, then after every change,
    * and when the user returns. Read the data in it. Returns the function that unsubscribes.
    * Throws when signals are off: a page that relies on them would otherwise silently never update.
+   * When the server refuses the topic, the listener is called once and waiting for that topic stops, until it
+   * is subscribed again or reset() is called.
+   * @param options Headers for the wait request, for example a player's token.
    */
-  subscribe(topic: string, listener: () => void): () => void {
+  subscribe(topic: string, listener: () => void, options?: SignalSubscribeOptions): () => void {
     if (!this.enabled) {
       throw new Error(
         `Cannot subscribe to signal topic '${topic}': signals are off. Set signals:enabled to true in the back-end; see docs/signals.md.`);
     }
-    // Its own function, so subscribing the same listener twice gives two subscriptions.
-    const entry = () => listener();
+    // Its own entry, so subscribing the same listener twice gives two subscriptions.
+    const entry: Subscription = { listener: () => listener(), headers: options?.headers };
     let entries = this.listeners.get(topic);
     if (!entries) {
       entries = new Set();
@@ -104,6 +123,8 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     // Without a known version the server answers at once, which calls the listener the first time.
     this.versions.delete(topic);
     this.notified.delete(topic);
+    // A topic that the app's resolver refused is asked for again after a new subscription.
+    this.refusedByApp.delete(topic);
     this.restart();
 
     return () => {
@@ -111,6 +132,7 @@ export class SignalClient extends EventTarget implements PlatformSignals {
       if (!current?.delete(entry) || current.size > 0) return;
       this.listeners.delete(topic);
       this.versions.delete(topic);
+      this.refusedByApp.delete(topic);
       this.restart();
     };
   }
@@ -128,10 +150,25 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     };
   }
 
+  /**
+   * Counts as user activity: the idle time starts again. For example when a game changed.
+   * Does nothing when signals are off or after dispose(). A hidden tab stays not present.
+   */
+  keepAlive(): void {
+    if (!this.enabled || this.disposed) return;
+    this.lastActivityAt = Date.now();
+    if (!this._present) {
+      this.updatePresence();
+    } else if (!this.looping) {
+      this.sync();
+    }
+  }
+
   /** Forgets all versions and starts again. Call it when the tenant changes. */
   reset(): void {
     this.versions.clear();
     this.notified.clear();
+    this.refusedByApp.clear();
     this.restart();
   }
 
@@ -183,7 +220,31 @@ export class SignalClient extends EventTarget implements PlatformSignals {
   }
 
   private topics(): string[] {
-    return [...this.listeners.keys()].filter(topic => !this.refused.has(topic));
+    return [...this.listeners.keys()].filter(topic => !this.refused.has(topic) && !this.refusedByApp.has(topic));
+  }
+
+  /**
+   * The headers of all subscriptions to the topics of this request, in the order of the topics and, within a
+   * topic, of subscribing. The functions are called again for every request, never stored.
+   */
+  private requestHeaders(): Headers {
+    const headers = new Headers();
+    for (const topic of this.topics()) {
+      for (const entry of this.listeners.get(topic) ?? []) {
+        if (!entry.headers) continue;
+        let own: Headers;
+        try {
+          own = new Headers(entry.headers());
+        } catch (error) {
+          // One broken subscription does not stop the others.
+          console.error(`The headers of signal topic '${topic}' could not be read`, error);
+          continue;
+        }
+        // The last header of a name counts, also when the names differ in case.
+        own.forEach((value, name) => headers.set(name, value));
+      }
+    }
+    return headers;
   }
 
   private shouldWait(): boolean {
@@ -230,7 +291,11 @@ export class SignalClient extends EventTarget implements PlatformSignals {
     const startedAt = Date.now();
 
     try {
-      const response = await this.api.get<WaitResponse | undefined>(`signals/wait?${query}`, { signal: request.signal });
+      const path = this.anonymous ? 'signals/anonymous/wait' : 'signals/wait';
+      const response = await this.api.get<WaitResponse | undefined>(`${path}?${query}`, {
+        signal: request.signal,
+        headers: this.requestHeaders(),
+      });
       // An answer to the old question, for example of the previous tenant.
       if (request.signal.aborted) return 0;
       this.setHealth(true, 0);
@@ -265,6 +330,22 @@ export class SignalClient extends EventTarget implements PlatformSignals {
         return 0;
       }
     }
+    if (error instanceof ApiError && error.status === 403 && error.code === 'forbidden') {
+      const named = (error.body as { topics?: unknown }).topics;
+      if (Array.isArray(named)) {
+        const refused = named.filter(
+          (topic): topic is string => typeof topic === 'string' && this.listeners.has(topic));
+        if (refused.length > 0) {
+          // The server works; it is the app's resolver that refused these topics.
+          this.setHealth(true, 0);
+          // First all of them, then the listeners: a listener may subscribe again or reset, which wins.
+          for (const topic of refused) this.refusedByApp.add(topic);
+          for (const topic of refused) this.notify(topic);
+          // A listener that subscribes again at once must not make a tight loop.
+          return AFTER_EMPTY_MS;
+        }
+      }
+    }
     this.setHealth(true, this.failures + 1);
     // Refused: reading the data would be refused too, and the sign-in or tenant handling is already at work.
     if (!(error instanceof ApiError && [401, 403, 409].includes(error.status))) this.notifyFirst();
@@ -289,9 +370,9 @@ export class SignalClient extends EventTarget implements PlatformSignals {
 
   private notify(topic: string): void {
     this.notified.add(topic);
-    for (const listener of [...(this.listeners.get(topic) ?? [])]) {
+    for (const entry of [...(this.listeners.get(topic) ?? [])]) {
       try {
-        listener();
+        entry.listener();
       } catch (error) {
         console.error(`A listener of signal topic '${topic}' failed`, error);
       }

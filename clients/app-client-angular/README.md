@@ -60,6 +60,13 @@ export class NotesComponent {
 Calls the listener when the topic changed on the server. See "Signals" in the README of
 `@patrickschop/app-client`.
 
+For a resource topic, the third argument sends headers with every wait request, for example a player's
+token:
+
+```typescript
+onServerSignal('poll-control', () => void this.load(), { headers: () => ({ 'X-Player-Token': token }) });
+```
+
 ### ConfigService
 
 ```typescript

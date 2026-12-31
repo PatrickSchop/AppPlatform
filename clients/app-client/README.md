@@ -115,6 +115,34 @@ come. Turn them on in the back-end with `signals:enabled`; `/configuration.json`
 One request waits for all topics. It stops while the tab is hidden, and 5 minutes after the last activity.
 `signals.hold()` keeps it open, for example while a job runs; call the function it returns when the job ends.
 
+### Resource topics and pages without sign-in
+
+A resource topic belongs to one resource, for example a game or a poll. The back-end decides who may wait
+for it, and the client tells the back-end who it is with headers that go on the wait request. A page that
+has no sign-in uses `anonymous: true`, which waits on the anonymous endpoint.
+
+```typescript
+const config = await loadConfig();
+const api = new ApiClient({ baseUrl: config.api?.root ?? '' });
+const signals = new SignalClient({
+  api, enabled: config.signals?.enabled === true, anonymous: true, idleAfterMs: 60 * 60_000,
+});
+signals.subscribe('poll-control', () => { signals.keepAlive(); void load(); },
+  { headers: () => ({ 'X-Player-Token': token }) });
+```
+
+- The headers of all subscriptions go on one request. Use a different header name for every kind of
+  information, or one subscription overwrites the other.
+- The `headers` function is read again for every request, so a token that changes is used without
+  subscribing again.
+- When the server refuses a topic (403), the listener of that topic runs once and waiting for that topic
+  stops, until a new `subscribe` or a `reset()`. Read the state in the listener; do not call `subscribe` or
+  `reset` in it.
+- `anonymous: true` takes at most 5 topics.
+- `signals.keepAlive()` counts as user activity, so a page that changes on its own keeps waiting.
+
+The type of the options is `SignalSubscribeOptions`, exported from `@patrickschop/app-client`.
+
 ## Waiting for the database
 
 A serverless database pauses when idle and needs up to a minute to resume. Before route guards query the database, the app should wait for it to be ready. Use `waitForDatabase()` or `DatabaseStatusStore` to poll `/api/health` with backoff and time limits.

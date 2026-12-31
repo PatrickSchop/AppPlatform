@@ -29,13 +29,23 @@ export interface PlatformAuth {
   signOut(): Promise<void>;
 }
 
+/** Options of one signal subscription. */
+export interface SignalSubscribeOptions {
+  /** Headers for the wait request, for example a player's token. Read again for every request. */
+  headers?: () => Record<string, string>;
+}
+
 /** What apps use of the signal client. */
 export interface PlatformSignals {
   /**
    * Calls the listener when the topic changed, and once shortly after subscribing. Returns the unsubscribe
    * function. Throws when the app has signals off.
+   * When the server refuses the topic, the listener is called once and waiting for that topic stops, until it
+   * is subscribed again or reset() is called.
    */
-  subscribe(topic: string, listener: () => void): () => void;
+  subscribe(topic: string, listener: () => void, options?: SignalSubscribeOptions): () => void;
   /** Keeps waiting while the user is away. Returns the release function. */
   hold(): () => void;
+  /** Counts as user activity: the idle time starts again. For example when a game changed. */
+  keepAlive(): void;
 }

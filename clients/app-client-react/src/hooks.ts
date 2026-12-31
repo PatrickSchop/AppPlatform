@@ -1,5 +1,11 @@
 import { useSyncExternalStore, useCallback, useEffect, useRef, useState } from 'react';
-import type { AppConfig, PlatformApi, PlatformAuth, BackgroundTask } from '@patrickschop/app-client';
+import type {
+  AppConfig,
+  PlatformApi,
+  PlatformAuth,
+  BackgroundTask,
+  SignalSubscribeOptions,
+} from '@patrickschop/app-client';
 import { usePlatformContext } from './context';
 
 export function usePlatform() {
@@ -56,16 +62,31 @@ export function useBackgroundTasks() {
  * Calls onChange when the topic changed on the server: once shortly after mounting, then after every
  * change, and when the user returns to the tab. Load your data in it. The topic must be registered in
  * the back-end (AddSignalTopic).
+ * For a resource topic, options sends headers with every wait request, for example a player's token.
  * Throws when the app has signals off (signals:enabled in the back-end).
  */
-export function useSignal(topic: string, onChange: () => void): void {
+export function useSignal(
+  topic: string,
+  onChange: () => void,
+  options?: SignalSubscribeOptions
+): void {
   const { signals } = usePlatformContext();
   // The latest callback, so that a new function on every render does not subscribe again.
   const latest = useRef(onChange);
+  // The latest options, so that a new object on every render does not subscribe again either.
+  const latestOptions = useRef(options);
   useEffect(() => {
     latest.current = onChange;
+    latestOptions.current = options;
   });
-  useEffect(() => signals.subscribe(topic, () => latest.current()), [signals, topic]);
+  useEffect(
+    () =>
+      signals.subscribe(topic, () => latest.current(), {
+        // The headers are read for every request, so the latest ones are used.
+        headers: () => latestOptions.current?.headers?.() ?? {},
+      }),
+    [signals, topic]
+  );
 }
 
 export interface UseApiQueryOptions {

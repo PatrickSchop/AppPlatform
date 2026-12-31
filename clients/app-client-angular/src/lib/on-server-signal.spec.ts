@@ -32,4 +32,29 @@ describe('onServerSignal', () => {
     fixture.destroy();
     expect(listeners.size).toBe(0);
   });
+
+  it('passes the options on unchanged', () => {
+    const subscribe = vi.fn(() => () => {});
+    const client = {
+      subscribe,
+      hold: () => () => {},
+    };
+    const headers = () => ({ 'X-Player-Token': 'a' });
+    const options = { headers };
+
+    @Component({ selector: 'test-game', standalone: true, template: '' })
+    class GameComponent {
+      constructor() {
+        onServerSignal('game', () => {}, options);
+      }
+    }
+
+    TestBed.configureTestingModule({ providers: [{ provide: SIGNAL_CLIENT, useValue: client }] });
+    TestBed.createComponent(GameComponent);
+
+    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribe.mock.calls[0][0]).toBe('game');
+    expect(subscribe.mock.calls[0][2]).toBe(options);
+    expect(subscribe.mock.calls[0][2].headers).toBe(headers);
+  });
 });

@@ -101,6 +101,13 @@ useSignal('notes', () => void refetch());
 Calls the function when the topic changed on the server. See "Signals" in the README of
 `@patrickschop/app-client`.
 
+For a resource topic, the third argument sends headers with every wait request, for example a player's
+token:
+
+```tsx
+useSignal('poll-control', () => void refetch(), { headers: () => ({ 'X-Player-Token': token }) });
+```
+
 ### useApiQuery
 
 A minimal data-fetching hook. **Intentionally does not include caching, deduplication or retry.** For anything beyond simple fetch-on-mount, use [TanStack Query](https://tanstack.com/query/latest) with `useApi()`:

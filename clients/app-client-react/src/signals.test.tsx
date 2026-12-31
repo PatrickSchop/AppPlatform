@@ -12,13 +12,13 @@ describe('useSignal', () => {
         return () => void listeners.delete(topic);
       }),
     };
-    function Notes({ onChange }: { onChange: () => void }) {
-      useSignal('notes', onChange);
+    function Notes({ onChange, options }: { onChange: () => void; options?: any }) {
+      useSignal('notes', onChange, options);
       return null;
     }
-    const ui = (onChange: () => void) => (
+    const ui = (onChange: () => void, options?: any) => (
       <PlatformContext.Provider value={{ signals } as any}>
-        <Notes onChange={onChange} />
+        <Notes onChange={onChange} options={options} />
       </PlatformContext.Provider>
     );
     return { listeners, signals, ui };
@@ -39,5 +39,26 @@ describe('useSignal', () => {
 
     view.unmount();
     expect(listeners.size).toBe(0);
+  });
+
+  it('sends the headers of the last render without subscribing again', () => {
+    const { signals, ui } = setup();
+    const first = () => ({ 'X-Player-Token': 'a' });
+    const second = () => ({ 'X-Player-Token': 'b' });
+    const view = render(ui(() => {}, { headers: first }));
+    view.rerender(ui(() => {}, { headers: second }));
+
+    expect(signals.subscribe).toHaveBeenCalledTimes(1);
+    const options = signals.subscribe.mock.calls[0][2];
+    expect(options.headers()).toEqual({ 'X-Player-Token': 'b' });
+  });
+
+  it('sends no headers when there are no options', () => {
+    const { signals, ui } = setup();
+    render(ui(() => {}));
+
+    expect(signals.subscribe).toHaveBeenCalledTimes(1);
+    const options = signals.subscribe.mock.calls[0][2];
+    expect(options?.headers?.() ?? {}).toEqual({});
   });
 });

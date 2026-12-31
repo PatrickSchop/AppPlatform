@@ -3,7 +3,7 @@ export { ApiClient, ApiError, type ApiClientOptions } from './api-client.js';
 export { TaskPoller, type BackgroundTask, type TaskPollerOptions } from './task-poller.js';
 export { AuthClient, type AuthClientOptions, type AccountInfo } from './auth-client.js';
 export { SignalClient, type SignalClientOptions } from './signal-client.js';
-export type { PlatformApi, PlatformAuth, PlatformSignals, AccountClaims } from './contracts.js';
+export type { PlatformApi, PlatformAuth, PlatformSignals, AccountClaims, SignalSubscribeOptions } from './contracts.js';
 export {
   TenantSession,
   type TenantInfo,

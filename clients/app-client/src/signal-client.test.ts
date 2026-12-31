@@ -7,10 +7,25 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 /** A long-polling server: every request stays open until the test answers it or the client aborts it. */
 function server() {
-  const requests: Array<{ topics: string[]; aborted: boolean; answer: (r: Response) => void; fail: () => void }> = [];
+  const requests: Array<{
+    path: string;
+    topics: string[];
+    headers: Headers;
+    aborted: boolean;
+    answer: (r: Response) => void;
+    fail: () => void;
+  }> = [];
   const fetch = vi.fn((url: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
-    const topics = new URL(url, 'http://x').searchParams.getAll('topic');
-    const request = { topics, aborted: false, answer: resolve, fail: () => reject(new TypeError('network')) };
+    const parsed = new URL(url, 'http://x');
+    const topics = parsed.searchParams.getAll('topic');
+    const request = {
+      path: parsed.pathname,
+      topics,
+      headers: new Headers(init.headers),
+      aborted: false,
+      answer: resolve,
+      fail: () => reject(new TypeError('network')),
+    };
     init.signal!.addEventListener('abort', () => {
       request.aborted = true;
       reject(new DOMException('aborted', 'AbortError'));
@@ -304,6 +319,255 @@ describe('SignalClient', () => {
     await tick(999);
     expect(s.requests).toHaveLength(1);
     expect(client.available).toBe(true);
+    await tick(1);
+    expect(s.requests).toHaveLength(2);
+  });
+
+  it('waits on the signed-in endpoint, and on the anonymous one when asked', async () => {
+    const s = make();
+    client.subscribe('game', () => {});
+    await tick();
+    expect(s.last().path).toBe('/api/signals/wait');
+    expect(s.last().topics).toEqual(['game:']);
+    client.dispose();
+
+    const anonymous = make({ anonymous: true });
+    client.subscribe('game', () => {});
+    await tick();
+    expect(anonymous.last().path).toBe('/api/signals/anonymous/wait');
+    expect(anonymous.last().topics).toEqual(['game:']);
+  });
+
+  it('sends the headers of every subscription on one request', async () => {
+    const s = make();
+    client.subscribe('game', () => {}, { headers: () => ({ 'X-Player-Token': 'a' }) });
+    client.subscribe('notes', () => {});
+    await tick();
+    expect(s.requests).toHaveLength(1);
+    expect(s.last().topics).toEqual(['game:', 'notes:']);
+    expect(s.last().headers.get('X-Player-Token')).toBe('a');
+  });
+
+  it('reads the headers again for every request', async () => {
+    let token = 'a';
+    const s = make();
+    client.subscribe('game', () => {}, { headers: () => ({ 'X-Player-Token': token }) });
+    await tick();
+    expect(s.last().headers.get('X-Player-Token')).toBe('a');
+
+    token = 'b';
+    s.last().answer(changed({ game: 'v1' }));
+    await tick(250);
+    expect(s.last().headers.get('X-Player-Token')).toBe('b');
+  });
+
+  it('lets the last header of a name win, also when the names differ in case', async () => {
+    const s = make();
+    client.subscribe('game', () => {}, { headers: () => ({ 'X-One': '1' }) });
+    client.subscribe('notes', () => {}, { headers: () => ({ 'x-one': '2', 'X-Two': '2' }) });
+    await tick();
+    expect(s.last().headers.get('X-One')).toBe('2');
+    expect(s.last().headers.get('X-Two')).toBe('2');
+  });
+
+  it('leaves out the headers of a subscription that fails, and keeps the others', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const s = make();
+    client.subscribe('game', () => {}, {
+      headers: () => {
+        throw new Error('no token');
+      },
+    });
+    client.subscribe('notes', () => {}, { headers: () => ({ 'X-Two': '2' }) });
+    await tick();
+    expect(s.last().headers.get('X-Two')).toBe('2');
+    expect(s.last().headers.get('X-One')).toBeNull();
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0][0])).toContain('game');
+  });
+
+  it('forgets the headers when the subscription goes', async () => {
+    const s = make();
+    const off = client.subscribe('game', () => {}, { headers: () => ({ 'X-Player-Token': 'a' }) });
+    client.subscribe('notes', () => {});
+    await tick();
+    expect(s.last().headers.get('X-Player-Token')).toBe('a');
+
+    off();
+    await tick();
+    expect(s.last().topics).toEqual(['notes:']);
+    expect(s.last().headers.get('X-Player-Token')).toBeNull();
+  });
+
+  it('counts keepAlive as activity, so the idle time starts again', async () => {
+    const s = make({ idleAfterMs: 60 * MINUTE });
+    client.subscribe('notes', () => {});
+    await tick();
+    await tick(50 * MINUTE);
+    expect(client.present).toBe(true);
+
+    client.keepAlive();
+    await tick(50 * MINUTE);
+    expect(client.present).toBe(true);
+
+    await tick(10 * MINUTE);
+    expect(client.present).toBe(false);
+    expect(s.last().aborted).toBe(true);
+  });
+
+  it('lets a listener keep the client alive without an endless loop', async () => {
+    const s = make();
+    const listener = vi.fn(() => {
+      client.keepAlive();
+    });
+    client.hold();
+    client.subscribe('notes', listener);
+    await tick();
+    await tick(6 * MINUTE);
+    expect(client.present).toBe(false);
+
+    s.last().answer(changed({ notes: 'v1' }));
+    await tick();
+    expect(client.present).toBe(true);
+    expect(listener.mock.calls.length).toBeGreaterThan(0);
+    expect(listener.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it('does not wake up a hidden tab with keepAlive', async () => {
+    const s = make();
+    const returned = vi.fn();
+    client.addEventListener('return', returned);
+    setHidden(true);
+    client.keepAlive();
+    await tick();
+    expect(client.present).toBe(false);
+    expect(s.requests).toHaveLength(0);
+    expect(returned).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when keepAlive is called while signals are off', async () => {
+    const s = make({ enabled: false });
+    const returned = vi.fn();
+    client.addEventListener('return', returned);
+    client.keepAlive();
+    setHidden(true);
+    setHidden(false);
+    await tick();
+    expect(returned).not.toHaveBeenCalled();
+    expect(s.requests).toHaveLength(0);
+  });
+
+  it('does nothing when keepAlive is called after dispose', async () => {
+    const s = make();
+    client.subscribe('notes', () => {});
+    await tick();
+    const returned = vi.fn();
+    client.addEventListener('return', returned);
+    client.dispose();
+    client.keepAlive();
+    setHidden(true);
+    setHidden(false);
+    await tick();
+    expect(returned).not.toHaveBeenCalled();
+    expect(s.requests).toHaveLength(1);
+  });
+
+  it('stops waiting for a topic that the server refuses, and calls its listener once', async () => {
+    const s = make();
+    const game = vi.fn();
+    const notes = vi.fn();
+    client.subscribe('game', game);
+    client.subscribe('notes', notes);
+    await tick();
+    s.last().answer(changed({ notes: 'v1' }));
+    await tick(250);
+    game.mockClear();
+    notes.mockClear();
+
+    s.last().answer(json({ error: 'forbidden', topics: ['game'] }, 403));
+    await tick();
+    expect(game).toHaveBeenCalledTimes(1);
+    expect(notes).not.toHaveBeenCalled();
+    expect(client.available).toBe(true);
+
+    await tick(1_000);
+    expect(s.last().topics).toEqual(['notes:v1']);
+  });
+
+  it('does not ask again for a refused topic, not even after activity', async () => {
+    const s = make();
+    const game = vi.fn();
+    client.subscribe('game', game);
+    await tick();
+    s.last().answer(json({ error: 'forbidden', topics: ['game'] }, 403));
+    await tick(1_000);
+    const before = s.requests.length;
+
+    window.dispatchEvent(new Event('keydown'));
+    await tick(10 * MINUTE);
+    expect(s.requests).toHaveLength(before);
+    expect(game).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a refused topic again after a new subscription', async () => {
+    const s = make();
+    client.subscribe('game', () => {});
+    await tick();
+    s.last().answer(json({ error: 'forbidden', topics: ['game'] }, 403));
+    await tick(1_000);
+    expect(s.requests).toHaveLength(1);
+
+    client.subscribe('game', () => {});
+    await tick();
+    expect(s.last().topics).toEqual(['game:']);
+  });
+
+  it('asks for a refused topic again after a reset', async () => {
+    const s = make();
+    client.subscribe('game', () => {});
+    await tick();
+    s.last().answer(json({ error: 'forbidden', topics: ['game'] }, 403));
+    await tick(1_000);
+    expect(s.requests).toHaveLength(1);
+
+    client.reset();
+    await tick();
+    expect(s.last().topics).toEqual(['game:']);
+  });
+
+  it('does not make a tight loop when a listener subscribes again at once', async () => {
+    const s = make();
+    let off = (): void => {};
+    const listener = vi.fn(() => {
+      off();
+      off = client.subscribe('game', listener);
+    });
+    off = client.subscribe('game', listener);
+    await tick();
+
+    for (let i = 0; i < 10; i++) {
+      s.last().answer(json({ error: 'forbidden', topics: ['game'] }, 403));
+      await tick(1_000);
+      await tick();
+    }
+    expect(s.requests.length).toBeLessThanOrEqual(11);
+  });
+
+  it.each([
+    ['without topics', { error: 'forbidden' }],
+    ['about a topic that nobody subscribed to', { error: 'forbidden', topics: ['other'] }],
+  ])('does not call a listener when the refusal is %s', async (_, body) => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const s = make();
+    const listener = vi.fn();
+    client.subscribe('notes', listener);
+    await tick();
+    s.last().answer(json(body, 403));
+    await tick();
+    expect(listener).not.toHaveBeenCalled();
+
+    await tick(999);
+    expect(s.requests).toHaveLength(1);
     await tick(1);
     expect(s.requests).toHaveLength(2);
   });
