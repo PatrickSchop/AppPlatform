@@ -24,8 +24,9 @@ public static class TenancyConventions
             return violations;
         }
 
+        // Through EF, not connection.OpenAsync: only EF calls the interceptor that adds the Azure SQL token.
+        await context.Database.OpenConnectionAsync(ct);
         var connection = context.Database.GetDbConnection();
-        await connection.OpenAsync(ct);
 
         try
         {
@@ -91,7 +92,7 @@ public static class TenancyConventions
         }
         finally
         {
-            await connection.CloseAsync();
+            await context.Database.CloseConnectionAsync();
         }
 
         return violations;

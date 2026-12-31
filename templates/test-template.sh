@@ -29,7 +29,13 @@ dotnet pack "$repo/src/PS.AppPlatform/PS.AppPlatform.csproj" -c Release -p:Versi
 dotnet pack "$repo/src/PS.AppPlatform.Functions/PS.AppPlatform.Functions.csproj" -c Release -p:Version="$platform" -o "$work/feed" >/dev/null
 
 hive="$(native "$work/hive")"
-dotnet new install "$(native "$repo/templates")" --debug:custom-hive "$hive" >/dev/null
+# Install the package, not the folder: packing can drop files that the folder has.
+dotnet pack "$repo/templates/PS.AppPlatform.Templates.csproj" -c Release -p:Version="$platform" -o "$work/templates" >/dev/null
+package="$work/templates/PS.AppPlatform.Templates.$platform.nupkg"
+git -C "$repo" ls-files templates/content/tinyapp | sed 's:^templates/content/tinyapp/::' | LC_ALL=C sort >"$work/expected.txt"
+unzip -Z1 "$package" | tr -d '\r' | sed -n 's:^content/\(content/\)\{0,1\}tinyapp/::p' | LC_ALL=C sort >"$work/packed.txt"
+diff "$work/expected.txt" "$work/packed.txt" || fail "the template package does not hold exactly the tracked files (< missing, > extra)"
+dotnet new install "$(native "$package")" --debug:custom-hive "$hive" >/dev/null
 
 for tenancy in none single multi; do
   echo "=== --tenancy $tenancy"
@@ -48,6 +54,12 @@ for tenancy in none single multi; do
   lacks "$app/appsettings.json" '"signals"'
   lacks "$app/appsettings.development.json" '"signals"'
   has "$app/README.md" "signalsEnabled=true"
+  exists "$app/.gitignore"
+  if [ "$tenancy" = multi ]; then
+    # The topic in the README must compile as it stands.
+    awk '/^## Signals/{s=1} s&&/```csharp/{c=1;next} c&&/```/{exit} c' "$app/README.md" >"$app/Api/Topics.cs"
+    has "$app/Api/Topics.cs" "SignalTopic Items"
+  fi
 
   csproj="$app/TT$tenancy.csproj"
   if [ "$tenancy" = none ]; then
@@ -120,7 +132,10 @@ done
 echo "=== --frontend angular"
 app="$work/angular"
 dotnet new tinyapp -n "TTangular" -o "$(native "$app")" --frontend angular --azure-app-name ttangular   --platform-version "$platform" --skipRestore true --debug:custom-hive "$hive" >/dev/null
-exists "$app/WebApp/package.json"; exists "$app/WebApp/src/app/app.config.ts"; exists "$app/WebApp/public/configuration.json"
+exists "$app/WebApp/package.json"
+for file in .npmrc .gitignore .editorconfig .prettierrc; do exists "$app/WebApp/$file"; done
+has "$app/WebApp/.npmrc" "@patrickschop:registry=https://npm.pkg.github.com"
+exists "$app/WebApp/src/app/app.config.ts"; exists "$app/WebApp/public/configuration.json"
 has "$app/WebApp/public/configuration.json" "TTangular"
 if grep -rq onServerSignal "$app/WebApp/src"; then fail "the generated WebApp subscribes to a signal, but signals are off"; fi
 has "$app/WebApp/package.json" "\"@patrickschop/app-client-angular\": \"^"
@@ -142,6 +157,7 @@ if command -v npm >/dev/null 2>&1; then
   done
   core_tgz="$(ls "$work"/npm/patrickschop-app-client-[0-9]*.tgz | head -1)"
   ng_tgz="$(ls "$work"/npm/patrickschop-app-client-angular-*.tgz | head -1)"
+  # Checked above. Removed here because this build uses tarballs and needs no registry sign-in.
   (cd "$app/WebApp" \
     && rm -f .npmrc \
     && npm pkg set "dependencies.@patrickschop/app-client=file:$(native "$core_tgz")" "dependencies.@patrickschop/app-client-angular=file:$(native "$ng_tgz")" \

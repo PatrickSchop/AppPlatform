@@ -1,9 +1,11 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PS.AppPlatform.Data;
 using PS.AppPlatform.Hosting;
 using PS.AppPlatform.Tenancy;
+using System.Data.Common;
 using Xunit;
 
 namespace PS.AppPlatform.Tests;
@@ -255,6 +257,29 @@ public class TenantDataTests
 
         Assert.Throws<InvalidOperationException>(() =>
             context.ApplyTenantScope(TenantScope.For(TenantB)));
+    }
+
+    [Fact]
+    public async Task TenantColumnCheck_OpensTheConnectionThroughEf()
+    {
+        // Only EF calls the interceptor that adds the Azure SQL token. Nothing listens on port 1.
+        var options = new DbContextOptionsBuilder<ContextWithOwnFilter>()
+            .UseSqlServer("Server=tcp:127.0.0.1,1;Database=none;Integrated Security=True;Connect Timeout=1;ConnectRetryCount=0")
+            .AddInterceptors(new OpeningInterceptor())
+            .Options;
+        await using var context = new ContextWithOwnFilter(options);
+
+        await Assert.ThrowsAsync<OpeningSeenException>(
+            () => TenancyConventions.FindTenantColumnViolationsAsync(context));
+    }
+
+    private sealed class OpeningSeenException : Exception;
+
+    private sealed class OpeningInterceptor : DbConnectionInterceptor
+    {
+        public override ValueTask<InterceptionResult> ConnectionOpeningAsync(
+            DbConnection connection, ConnectionEventData eventData, InterceptionResult result,
+            CancellationToken cancellationToken = default) => throw new OpeningSeenException();
     }
 
     private TestDbContext CreateContextForTenant(Guid tenantId)
