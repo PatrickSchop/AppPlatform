@@ -1,0 +1,31 @@
+# resource-signals-v1: progress
+
+Plan: [resource-signals-v1.md](resource-signals-v1.md). Steps: [resource-signals-v1/](resource-signals-v1/README.md).
+
+**Updated:** 2026-12-31. **Tasks done:** 0 of 6. **Next action:** P01 executor (attempt 1, light).
+
+Before P01: create branch `resource-signals-v1` from `main`, run the standard commands and record the start counts here.
+
+| Step | Status | Commit | Tests (Management / platform / app-client / Angular / React) | Notes |
+|---|---|---|---|---|
+| P01 | publishing | | 100 / 329 / - / - / - | 1 executor attempt (light); verified; reviewed: ACCEPT |
+| P02 | not started | | | |
+| P03 | not started | | | |
+| P04 | not started | | | |
+| P05 | not started | | | |
+| P06 | not started | | | needs approval: push to `main` and package publishing |
+
+## Log
+
+- 2026-12-29: step documents written for P01, P02 and P03. Nothing executed yet. Start counts from `client-signals-v1` at
+  22e5b6a: 97 / 320 / 138 / 57 / 25; not measured again.
+- 2026-12-29: step documents written for P04, P05 and P06. All steps have a document. Nothing executed yet.
+- 2026-12-29: consistency review done; the plan is ready to execute. P01 got a test of the JSON of the membership endpoint, and
+  Verification 3 of the plan now says how team names are proven.
+- 2026-12-31: execution started. Branch `resource-signals-v1` from `origin/main` (3af3220). Start counts, measured by a
+  status run: build 0 warnings; 97 / 321 / 138 / 57 / 25, 0 skipped. One `app-client` test failed once when the three client
+  suites ran at the same time and passed alone (load sensitive). `.plans/writer-skill-review.md` is excluded in
+  `.git/info/exclude`, so that no step commits it.
+- P01: executor a1 (light) complete, verified, reviewed ACCEPT. Open `should`: `ReadTeams` in `ConfigTenantDirectory.cs` accepts
+  a blank team name (development directory only).
+- Cost (usd): BASE status 0.05 OpenRouter; P01 executor 0.15 and status 0.02 OpenRouter, review 0.18.

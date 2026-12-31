@@ -229,6 +229,87 @@ public class RegistryEndpointTests
     }
 
     [Fact]
+    public async Task GetMembershipsAsync_ReturnsTheTeamNamesOverTheWire()
+    {
+        // Arrange
+        var trustedTenantId = Guid.NewGuid().ToString();
+        var appServicePrincipalId = Guid.NewGuid();
+        var options = new RegistryOptions
+        {
+            TrustedTenantId = trustedTenantId,
+            TrustedDeployers = []
+        };
+
+        var services = await BuildServicesWithManagementAppAsync(options);
+        var endpoints = services.GetRequiredService<RegistryEndpoints>();
+        var registryService = services.GetRequiredService<RegistryService>();
+        var db = services.GetRequiredService<RegistryDbContext>();
+
+        var key = "test-app";
+        var registered = await registryService.UpsertApplicationAsync(
+            new ApplicationRegistration(key, "Test App", TenancyMode.Single, [], appServicePrincipalId),
+            default);
+
+        var tenant = new Tenant { ApplicationId = registered.ApplicationId, Name = "T1" };
+        db.Tenants.Add(tenant);
+        await db.SaveChangesAsync();
+
+        var support = new Team { TenantId = tenant.Id, Name = "Support" };
+        var sales = new Team { TenantId = tenant.Id, Name = "Sales" };
+        db.Teams.AddRange(support, sales);
+        await db.SaveChangesAsync();
+
+        var user = new User
+        {
+            ObjectId = Guid.NewGuid().ToString(),
+            IssuerTenantId = Guid.NewGuid().ToString(),
+            DisplayName = "Test User",
+            BoundUtc = DateTime.UtcNow,
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        db.TeamMembers.AddRange(
+            new TeamMember { TeamId = support.Id, UserId = user.Id },
+            new TeamMember { TeamId = sales.Id, UserId = user.Id });
+        await db.SaveChangesAsync();
+
+        var req = CreateRequestWithClaimsAndBody(
+            appServicePrincipalId.ToString(), trustedTenantId, null,
+            $"?tid={Uri.EscapeDataString(user.IssuerTenantId!)}");
+
+        // Act
+        var result = await endpoints.GetMembershipsAsync(req, key, user.ObjectId!, default);
+
+        // Assert
+        Assert.NotNull(result);
+        var okResult = Assert.IsType<OkObjectResult>(result);
+
+        // MVC writes the JSON, not the test.
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddLogging().AddMvcCore().Services.BuildServiceProvider()
+        };
+        http.Response.Body = new MemoryStream();
+        await okResult.ExecuteResultAsync(new ActionContext(
+            http, new Microsoft.AspNetCore.Routing.RouteData(),
+            new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor()));
+
+        http.Response.Body.Position = 0;
+        var body = await new StreamReader(http.Response.Body).ReadToEndAsync();
+
+        Assert.Contains("\"teams\":[{\"id\":", body);
+
+        var readBack = JsonSerializer.Deserialize<UserMemberships>(body, JsonSerializerOptions.Web);
+        Assert.NotNull(readBack);
+        var membership = Assert.Single(readBack!.Tenants);
+        Assert.Equal(new[] { "Sales", "Support" }, membership.Teams.Select(t => t.Name));
+        Assert.Equal(
+            membership.TeamIds.OrderBy(id => id),
+            membership.Teams.Select(t => t.Id).OrderBy(id => id));
+    }
+
+    [Fact]
     public async Task GetMembershipsAsync_ByDifferentOid_Returns403()
     {
         // Arrange

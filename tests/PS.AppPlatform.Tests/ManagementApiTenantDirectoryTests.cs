@@ -101,6 +101,66 @@ public class ManagementApiTenantDirectoryTests
     }
 
     [Fact]
+    public async Task GetMembershipsAsync_WithTeamsInTheAnswer_ReadsTheIdAndTheName()
+    {
+        var handler = new FakeHttpMessageHandler();
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+
+        var json =
+            $"{{\"userId\":\"{Guid.NewGuid()}\",\"displayName\":\"Test User\"," +
+            $"\"tenants\":[{{\"tenantId\":\"{tenantId}\",\"tenantName\":\"Tenant 1\"," +
+            $"\"teamIds\":[\"{teamId}\"],\"roles\":[\"admin\"]," +
+            $"\"teams\":[{{\"id\":\"{teamId}\",\"name\":\"Sales\"}}]}}]}}";
+
+        handler.Handler = async (req) =>
+        {
+            var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content };
+        };
+
+        var directory = CreateDirectory(handler);
+        var result = await directory.GetMembershipsAsync(identity, default);
+
+        Assert.NotNull(result);
+        var membership = Assert.Single(result!.Tenants);
+        var team = Assert.Single(membership.Teams);
+        Assert.Equal(teamId, team.Id);
+        Assert.Equal("Sales", team.Name);
+    }
+
+    [Fact]
+    public async Task GetMembershipsAsync_WithoutTeamsInTheAnswer_HasNoTeams()
+    {
+        var handler = new FakeHttpMessageHandler();
+        var identity = new IdentityKey(Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var tenantId = Guid.NewGuid();
+        var teamId = Guid.NewGuid();
+
+        // An older management app sends no teams.
+        var json =
+            $"{{\"userId\":\"{Guid.NewGuid()}\",\"displayName\":\"Test User\"," +
+            $"\"tenants\":[{{\"tenantId\":\"{tenantId}\",\"tenantName\":\"Tenant 1\"," +
+            $"\"teamIds\":[\"{teamId}\"],\"roles\":[\"admin\"]}}]}}";
+
+        handler.Handler = async (req) =>
+        {
+            var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = content };
+        };
+
+        var directory = CreateDirectory(handler);
+        var result = await directory.GetMembershipsAsync(identity, default);
+
+        Assert.NotNull(result);
+        var membership = Assert.Single(result!.Tenants);
+        Assert.NotNull(membership.Teams);
+        Assert.Empty(membership.Teams);
+        Assert.Equal(new[] { teamId }, membership.TeamIds);
+    }
+
+    [Fact]
     public async Task GetMembershipsAsync_Returns404_ReturnsNull()
     {
         var handler = new FakeHttpMessageHandler();

@@ -100,7 +100,7 @@ public sealed class TenantResolver(IOptions<TenancyOptions> options, ITenantDire
             return new TenantResolution.Stop(StatusCodes.Status409Conflict, TenantErrors.TenantRequired);
         }
 
-        context.Set(memberships.UserId, selected.TenantId, selected.TeamIds, selected.Roles);
+        context.Set(memberships.UserId, selected.TenantId, selected.TeamIds, selected.Roles, selected.Teams);
         ReplaceRoles(http, context.Roles);
         return TenantResolution.Proceed;
     }

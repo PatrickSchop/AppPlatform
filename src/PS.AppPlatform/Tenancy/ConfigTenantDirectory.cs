@@ -56,7 +56,8 @@ public sealed class ConfigTenantDirectory : ITenantDirectory
                                 memberships.Add(new MembershipInfo
                                 {
                                     TenantId = tenantId,
-                                    Roles = rolesArray
+                                    Roles = rolesArray,
+                                    Teams = ReadTeams(membershipConfig)
                                 });
                             }
                         }
@@ -89,12 +90,35 @@ public sealed class ConfigTenantDirectory : ITenantDirectory
         {
             if (_tenants.TryGetValue(membership.TenantId.ToString(), out var tenant))
             {
-                var syntheticTeamId = DeterministicTeamId(membership.TenantId);
-                tenantMemberships.Add(new TenantMembership(
-                    membership.TenantId,
-                    tenant.Name,
-                    [syntheticTeamId],
-                    membership.Roles));
+                if (membership.Teams.Count > 0)
+                {
+                    // The settings name the teams; the ids keep the order of the settings.
+                    var teamIds = membership.Teams.Select(t => t.Id).ToList();
+                    var teams = membership.Teams
+                        .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+
+                    tenantMemberships.Add(new TenantMembership(
+                        membership.TenantId,
+                        tenant.Name,
+                        teamIds,
+                        membership.Roles)
+                    {
+                        Teams = teams
+                    });
+                }
+                else
+                {
+                    var syntheticTeamId = DeterministicTeamId(membership.TenantId);
+                    tenantMemberships.Add(new TenantMembership(
+                        membership.TenantId,
+                        tenant.Name,
+                        [syntheticTeamId],
+                        membership.Roles)
+                    {
+                        Teams = [new TeamInfo(syntheticTeamId, "Default")]
+                    });
+                }
             }
         }
 
@@ -110,6 +134,32 @@ public sealed class ConfigTenantDirectory : ITenantDirectory
         bytes[2] = 0xaa;
         bytes[3] = 0xaa;
         return new Guid(bytes);
+    }
+
+    /// <summary>
+    /// Reads the optional teams of a membership. An entry without a valid id or without a name is
+    /// skipped, the same way an invalid tenant is skipped.
+    /// </summary>
+    private static List<TeamInfo> ReadTeams(IConfigurationSection membershipConfig)
+    {
+        var teams = new List<TeamInfo>();
+        var teamsSection = membershipConfig.GetSection("teams");
+
+        if (!teamsSection.Exists())
+        {
+            return teams;
+        }
+
+        foreach (var teamConfig in teamsSection.GetChildren())
+        {
+            if (Guid.TryParse(teamConfig["id"], out var teamId) &&
+                teamConfig["name"] is string teamName)
+            {
+                teams.Add(new TeamInfo(teamId, teamName));
+            }
+        }
+
+        return teams;
     }
 
     private class TenantInfo
@@ -129,5 +179,6 @@ public sealed class ConfigTenantDirectory : ITenantDirectory
     {
         public Guid TenantId { get; set; }
         public string[] Roles { get; set; } = [];
+        public List<TeamInfo> Teams { get; set; } = [];
     }
 }

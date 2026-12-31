@@ -56,6 +56,19 @@ directory** (`tenancy:directory = config`) and lists one tenant and one user. Re
 and `func start`. In production the directory is the management app (`tenancy:directory =
 management`).
 
+A membership of the config directory can name the teams of the user:
+
+```json
+"memberships": [
+  { "tenantId": "11111111-0000-0000-0000-000000000001", "roles": ["editor"],
+    "teams": [ { "id": "33333333-0000-0000-0000-000000000001", "name": "Sales" },
+               { "id": "33333333-0000-0000-0000-000000000002", "name": "Support" } ] }
+]
+```
+
+The `teams` list is optional. Without it the membership has one team, named `Default`, whose id
+the platform derives from the tenant id. An entry without a valid id or without a name is skipped.
+
 ## Tenant resolution
 
 In `Single` and `Multi` mode, every protected HTTP call goes through
@@ -81,6 +94,25 @@ Errors are JSON bodies, `{"error":"<code>"}`:
 | `registry_unavailable` | 503 | The management app could not be reached and nothing usable is cached; `Retry-After: 5` |
 | `unauthorized` | 401 | No valid token (unchanged) |
 | `forbidden` | 403 | Authorization failed (unchanged) |
+
+### Team names
+
+`ITenantContext.Teams` gives the teams of the current tenant **with their names**, so an app can
+let the user pick a team by name instead of by id:
+
+```csharp
+public Task<IActionResult> MyTeams(ITenantContext tenant)
+{
+    // [{"id":"33333333-0000-0000-0000-000000000001","name":"Sales"},
+    //  {"id":"33333333-0000-0000-0000-000000000002","name":"Support"}]
+    var teams = tenant.Teams.Select(t => new { t.Id, t.Name });
+    return Task.FromResult<IActionResult>(new OkObjectResult(teams));
+}
+```
+
+`TeamIds` is what access checks use; `Teams` is for display. `Teams` is empty when the management
+app is older than 0.5.0: it sends no team names, and the app then knows the ids only. `GET
+/api/me/tenants` does not return teams; it is the tenant list of the login flow.
 
 ### Roles come from the registry only
 
@@ -504,3 +536,6 @@ takes up to five minutes to take effect**, longer if the management app is down.
 UI says so after every change. Settings: `tenancy:cacheDuration` (the 5 minutes; the "not
 registered" time is the smaller of that and one minute, and is not configurable on its own) and
 `tenancy:staleIfError`.
+
+A renamed team shows its **old name** for up to `tenancy:cacheDuration`, because the app keeps the
+answer of the management app in memory.

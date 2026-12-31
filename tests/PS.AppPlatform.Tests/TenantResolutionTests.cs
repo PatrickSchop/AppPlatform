@@ -302,6 +302,30 @@ public class TenantResolutionTests
     // Supporting pieces
 
     [Fact]
+    public async Task Resolved_tenant_carries_the_team_names_of_the_directory()
+    {
+        using var host = new Harness();
+
+        var result = await host.Invoke(nameof(TenantShimEndpoints.Plain), oid: "v-oid");
+
+        Assert.Equal(200, result.Status);
+        var team = Assert.Single(result.Tenant!.Teams);
+        Assert.Equal("Default", team.Name);
+    }
+
+    [Fact]
+    public void TenantContext_without_a_tenant_has_no_teams()
+    {
+        var userContext = new TenantContext();
+        userContext.SetUser(Guid.NewGuid());
+        Assert.Empty(userContext.Teams);
+
+        var systemContext = new TenantContext();
+        systemContext.SetSystem(Guid.NewGuid());
+        Assert.Empty(systemContext.Teams);
+    }
+
+    [Fact]
     public void GetIdentityKey_reads_mapped_claim_types()
     {
         var principal = new ClaimsPrincipal(new ClaimsIdentity(

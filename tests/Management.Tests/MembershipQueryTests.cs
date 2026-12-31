@@ -83,6 +83,43 @@ public class MembershipQueryTests
     }
 
     [Fact]
+    public async Task GetAsync_ReturnsTheNamesOfTheUsersOwnTeams()
+    {
+        var (db, app, _, user) = await SeedAsync();
+        await using (db)
+        {
+            var result = await new MembershipQuery(db)
+                .GetAsync(app.Key, new IdentityKey(user.ObjectId!, user.IssuerTenantId!), default);
+
+            Assert.NotNull(result);
+            var membership = Assert.Single(result!.Tenants);
+            Assert.Equal(new[] { "Team1", "Team2" }, membership.Teams.Select(t => t.Name));
+            Assert.Equal(
+                membership.TeamIds.OrderBy(id => id),
+                membership.Teams.Select(t => t.Id).OrderBy(id => id));
+        }
+    }
+
+    [Fact]
+    public async Task GetAsync_DoesNotNameTheTeamsTheUserIsNotIn()
+    {
+        var (db, app, tenant, user) = await SeedAsync();
+        await using (db)
+        {
+            db.Teams.Add(new Team { TenantId = tenant.Id, Name = "Other" });
+            await db.SaveChangesAsync();
+
+            var result = await new MembershipQuery(db)
+                .GetAsync(app.Key, new IdentityKey(user.ObjectId!, user.IssuerTenantId!), default);
+
+            Assert.NotNull(result);
+            var membership = Assert.Single(result!.Tenants);
+            Assert.DoesNotContain("Other", membership.Teams.Select(t => t.Name));
+            Assert.Equal(2, membership.Teams.Count);
+        }
+    }
+
+    [Fact]
     public async Task GetAsync_DisabledUser_ReturnsNull()
     {
         var (db, app, _, user) = await SeedAsync();

@@ -123,6 +123,115 @@ public class TenancyContractTests
     }
 
     [Fact]
+    public async Task ConfigTenantDirectory_MembershipWithoutTeams_HasOneTeamNamedDefault()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["tenancy:devDirectory:tenants:0:id"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:tenants:0:name"] = "Contoso",
+                ["tenancy:devDirectory:users:0:id"] = "22222222-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:oid"] = "test-oid",
+                ["tenancy:devDirectory:users:0:tid"] = "test-tid",
+                ["tenancy:devDirectory:users:0:displayName"] = "Test User",
+                ["tenancy:devDirectory:users:0:memberships:0:tenantId"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:memberships:0:roles:0"] = "editor",
+            })
+            .Build();
+
+        var env = new TestHostingEnvironment { IsProductionValue = false };
+        var directory = new ConfigTenantDirectory(configuration, env);
+
+        var result = await directory.GetMembershipsAsync(
+            new IdentityKey("test-oid", "test-tid"), CancellationToken.None);
+
+        Assert.NotNull(result);
+        var membership = Assert.Single(result!.Tenants);
+        Assert.Single(membership.Teams);
+        Assert.Equal("Default", membership.Teams[0].Name);
+        Assert.Equal(membership.TeamIds[0], membership.Teams[0].Id);
+    }
+
+    [Fact]
+    public async Task ConfigTenantDirectory_MembershipWithTeams_KeepsTheIdOrderAndSortsTheNames()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["tenancy:devDirectory:tenants:0:id"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:tenants:0:name"] = "Contoso",
+                ["tenancy:devDirectory:users:0:id"] = "22222222-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:oid"] = "test-oid",
+                ["tenancy:devDirectory:users:0:tid"] = "test-tid",
+                ["tenancy:devDirectory:users:0:displayName"] = "Test User",
+                ["tenancy:devDirectory:users:0:memberships:0:tenantId"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:memberships:0:roles:0"] = "editor",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:0:id"] = "33333333-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:0:name"] = "Support",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:1:id"] = "33333333-0000-0000-0000-000000000002",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:1:name"] = "Sales",
+            })
+            .Build();
+
+        var env = new TestHostingEnvironment { IsProductionValue = false };
+        var directory = new ConfigTenantDirectory(configuration, env);
+
+        var result = await directory.GetMembershipsAsync(
+            new IdentityKey("test-oid", "test-tid"), CancellationToken.None);
+
+        Assert.NotNull(result);
+        var membership = Assert.Single(result!.Tenants);
+        Assert.Equal(
+            new[] { Guid.Parse("33333333-0000-0000-0000-000000000001"), Guid.Parse("33333333-0000-0000-0000-000000000002") },
+            membership.TeamIds);
+        Assert.Equal(new[] { "Sales", "Support" }, membership.Teams.Select(t => t.Name));
+        Assert.Equal(2, membership.Teams.Count);
+    }
+
+    [Fact]
+    public async Task ConfigTenantDirectory_MembershipWithInvalidTeams_KeepsOnlyTheValidOne()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["tenancy:devDirectory:tenants:0:id"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:tenants:0:name"] = "Contoso",
+                ["tenancy:devDirectory:users:0:id"] = "22222222-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:oid"] = "test-oid",
+                ["tenancy:devDirectory:users:0:tid"] = "test-tid",
+                ["tenancy:devDirectory:users:0:displayName"] = "Test User",
+                ["tenancy:devDirectory:users:0:memberships:0:tenantId"] = "11111111-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:0:id"] = "33333333-0000-0000-0000-000000000001",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:0:name"] = "Support",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:1:id"] = "not-a-guid",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:1:name"] = "Broken",
+                ["tenancy:devDirectory:users:0:memberships:0:teams:2:id"] = "33333333-0000-0000-0000-000000000002",
+            })
+            .Build();
+
+        var env = new TestHostingEnvironment { IsProductionValue = false };
+        var directory = new ConfigTenantDirectory(configuration, env);
+
+        var result = await directory.GetMembershipsAsync(
+            new IdentityKey("test-oid", "test-tid"), CancellationToken.None);
+
+        Assert.NotNull(result);
+        var membership = Assert.Single(result!.Tenants);
+        Assert.Equal(new[] { Guid.Parse("33333333-0000-0000-0000-000000000001") }, membership.TeamIds);
+        Assert.Equal(new[] { "Support" }, membership.Teams.Select(t => t.Name));
+    }
+
+    [Fact]
+    public void TenantMembership_AndAContextWithoutTeams_HaveNoTeams()
+    {
+        var membership = new TenantMembership(Guid.NewGuid(), "A", [], []);
+        Assert.Empty(membership.Teams);
+
+        ITenantContext context = new MinimalTenantContext();
+        Assert.Empty(context.Teams);
+    }
+
+    [Fact]
     public async Task ConfigTenantDirectory_UnknownOid_ReturnsNull()
     {
         var configuration = new ConfigurationBuilder()
@@ -197,6 +306,16 @@ public class TenancyContractTests
 
         Assert.Throws<InvalidOperationException>(() =>
             context.SetSystem(Guid.NewGuid()));
+    }
+
+    /// <summary>A fake that does not define Teams, so the default implementation of the interface is used.</summary>
+    private sealed class MinimalTenantContext : ITenantContext
+    {
+        public bool IsResolved => true;
+        public Guid? UserId => Guid.NewGuid();
+        public Guid? TenantId => Guid.NewGuid();
+        public IReadOnlyList<Guid> TeamIds => [];
+        public IReadOnlySet<string> Roles => new HashSet<string>();
     }
 
     private sealed class TestHostingEnvironment : IHostEnvironment

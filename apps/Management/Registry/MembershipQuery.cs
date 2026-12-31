@@ -73,6 +73,14 @@ public sealed class MembershipQuery(RegistryDbContext db)
             if (membersInTenant.Count == 0) continue;
 
             var teamIdsInTenant = membersInTenant.Select(tm => tm.TeamId).Distinct().ToList();
+
+            // The names of the user's own teams, from the teams that are already loaded.
+            var teamsInMembership = teamsInTenant
+                .Where(t => teamIdsInTenant.Contains(t.Id))
+                .Select(t => new TeamInfo(t.Id, t.Name))
+                .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
             var roles = roleAssignments
                 .Where(ra => membersInTenant.Any(tm => tm.Id == ra.TeamMemberId))
                 .Select(ra => ra.RoleName)
@@ -84,7 +92,10 @@ public sealed class MembershipQuery(RegistryDbContext db)
                 tenant.Id,
                 tenant.Name,
                 teamIdsInTenant,
-                roles));
+                roles)
+            {
+                Teams = teamsInMembership
+            });
         }
 
         if (tenantMemberships.Count == 0) return null;
