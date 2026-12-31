@@ -12,4 +12,5 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, PlatformAssemb
     public DbSet<Country> Countries { get; set; } = null!;
     public DbSet<TenantAlias> TenantAliases { get; set; } = null!;
     public DbSet<Feedback> Feedback { get; set; } = null!;
+    public DbSet<ProjectShare> ProjectShares { get; set; } = null!;
 }

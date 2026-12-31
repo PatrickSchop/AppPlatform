@@ -164,6 +164,17 @@ instances, as calling any other endpoint often does. A removed member can go on 
 for as long as the membership cache lasts (5 minutes) plus one wait. When the registry cannot be reached, the cache
 keeps answering for up to an hour (`tenancy:staleIfError`).
 
+A resource topic is decided by the app, not by the platform. The app's own resolver says which resource a
+request may wait for, and the platform uses only that answer. The resolver runs before anything is read from
+the signal store, and a refusal is the same 403 for every resource: it names the refused topics and does not
+tell whether the resource exists. The wait endpoint reads no app database of its own; only the app's resolver
+may do that, and only the resolver decides. The anonymous endpoint serves only resource topics that opt in,
+and its answer names only the topics the caller asked for, never the other topics of the app.
+
+**Residual risk:** an anonymous caller can make the app's resolver run, once per wait, and a valid token can
+open many waiting requests. There is no rate limit on either. The app should cache the resolver's answer, also a
+refusal, and limit how many entries it keeps.
+
 ---
 
 ## Code Review Checklist for Security
@@ -178,3 +189,4 @@ When reviewing code or PRs:
 - [ ] `UsePlatform()` is called in `Program.cs` (sets up auth middleware)
 - [ ] No `IConfiguration.GetValue` or `IConfiguration["key"]` for secrets (use strongly-typed `IOptions<T>`)
 - [ ] A signal topic about tenant or user data has scope `Tenant` or `User`, not `App`
+- [ ] A signal resource resolver checks the tenant of the resource, and caches refusals

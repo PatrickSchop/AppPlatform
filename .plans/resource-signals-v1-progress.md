@@ -2,7 +2,7 @@
 
 Plan: [resource-signals-v1.md](resource-signals-v1.md). Steps: [resource-signals-v1/](resource-signals-v1/README.md).
 
-**Updated:** 2026-12-31. **Tasks done:** 4 of 6. **Next action:** P05 (breakdown, then executor), after P04 is published.
+**Updated:** 2026-12-31. **Tasks done:** 5 of 6. **Next action:** P06 run 1 (no approval); then ask the operator before anything reaches `main`.
 
 Before P01: create branch `resource-signals-v1` from `main`, run the standard commands and record the start counts here.
 
@@ -12,7 +12,7 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 | P02 | done | (this commit) | 100 / 344 / - / - / - | 1 executor attempt; verified; reviewed: ACCEPT |
 | P03 | done | (this commit) | 100 / 364 / - / - / - | 2 sub-steps (tasks 1+5; 2+3+4), 1 attempt each; verified; reviewed: ACCEPT |
 | P04 | done | (this commit) | 100 / 364 / 156 / 58 / 27 | 3 sub-steps, 1 attempt each (see the incident below); verified; reviewed: ACCEPT |
-| P05 | not started | | | |
+| P05 | done | (this commit) | 100 / 364 / 156 / 58 / 27 | 6 sub-steps, sub-step 3 retried after a hard timeout; verified; review: CHANGE (2 must, 1 should), fixed and verified |
 | P06 | not started | | | needs approval: push to `main` and package publishing |
 
 ## Log
@@ -40,3 +40,5 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 - P04 open `should`: a header value refused by `Headers` can appear in the browser console via `console.error` (as the step
   specifies); `app-client/README.md` says not to call `subscribe`/`reset` in the listener and drops "before reading the
   state"; the `keepAlive` tests for signals off and after `dispose` are weak.
+- P05: the code review found that `ProjectAccess.OwnsAsync` was not cached (the review record said it was) and that the
+  sample page could miss a change after a failed read. Both fixed. The caching has no test case.

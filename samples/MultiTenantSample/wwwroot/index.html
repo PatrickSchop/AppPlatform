@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project status</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        h1 { color: #333; }
+        #status { font-size: 1.2em; color: #555; }
+        #message { color: #dc3545; }
+    </style>
+</head>
+<body>
+    <h1 id="name"></h1>
+    <p id="status"></p>
+    <p id="message"></p>
+
+    <script>
+        const apiRoot = '/api';
+
+        // The token of the share link is in the fragment of the address: a fragment is never sent
+        // to the server, so the token is in no log.
+        const shareToken = new URLSearchParams(location.hash.replace(/^#/, '')).get('token');
+
+        const nameEl = document.getElementById('name');
+        const statusEl = document.getElementById('status');
+        const messageEl = document.getElementById('message');
+
+        // The last input or change. The page waits only while someone is looking at it.
+        let lastActivity = Date.now();
+        for (const name of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+            document.addEventListener(name, () => { lastActivity = Date.now(); });
+        }
+        const isAway = () => document.hidden || Date.now() - lastActivity > 60 * 60_000;
+        const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+        const show = (text) => { messageEl.textContent = text; };
+
+        // Reads the name and the status of the project that the share token opens.
+        // Answers false when the link is not valid.
+        async function readStatus() {
+            if (!shareToken) {
+                nameEl.textContent = '';
+                statusEl.textContent = '';
+                show('This link is not valid.');
+                return false;
+            }
+            const resp = await fetch(`${apiRoot}/public/project-status`, {
+                headers: { 'X-Share-Token': shareToken },
+                cache: 'no-store'
+            });
+            if (resp.status === 404) {
+                nameEl.textContent = '';
+                statusEl.textContent = '';
+                show('This link is not valid.');
+                return false;
+            }
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const data = await resp.json();
+            nameEl.textContent = data.name || '';
+            statusEl.textContent = data.status || '';
+            show('');
+            return true;
+        }
+
+        // The live part: waits for a change of the project and reads its status again.
+        // Apps with a build step use SignalClient of @patrickschop/app-client with
+        // `anonymous: true` instead; this shows what it does.
+        async function follow() {
+            let version = '';
+            while (true) {
+                if (isAway()) { await pause(1000); continue; }
+                try {
+                    // The version is written as the server sends it: encoded, so that a character
+                    // like '+' cannot change the question and make the page ask again at once.
+                    const topic = encodeURIComponent(`project-status:${version}`);
+                    const resp = await fetch(`${apiRoot}/signals/anonymous/wait?topic=${topic}`, {
+                        headers: { 'X-Share-Token': shareToken },
+                        cache: 'no-store'
+                    });
+                    if (resp.status === 204) continue; // nothing changed during the wait
+                    if (resp.status === 403) {
+                        // The app does not let this request wait any more: read once and stop.
+                        try { await readStatus(); } catch (e) { /* keep what is on the page */ }
+                        return;
+                    }
+                    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                    const body = await resp.json();
+                    const nextVersion = (body.topics || {})['project-status'] || version;
+                    // The status is read before the version is kept: a read that fails leaves the
+                    // old version, so the change is asked again after the pause.
+                    await readStatus();
+                    version = nextVersion;
+                    lastActivity = Date.now(); // a change counts as activity, like keepAlive()
+                } catch (e) {
+                    console.warn('Waiting for signals failed; trying again', e);
+                    await pause(10_000);
+                }
+            }
+        }
+
+        async function start() {
+            let valid = false;
+            try {
+                valid = await readStatus();
+            } catch (e) {
+                console.warn('Could not read the project status', e);
+                show('The status could not be read.');
+                return;
+            }
+            if (!valid) return;
+
+            try {
+                const resp = await fetch('/configuration.json');
+                const config = await resp.json();
+                if (config.signals?.enabled) follow();
+            } catch (e) {
+                console.warn('Failed to load config; not waiting for signals', e);
+            }
+        }
+
+        start();
+    </script>
+</body>
+</html>

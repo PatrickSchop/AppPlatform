@@ -205,6 +205,7 @@ The starter is deliberately small. In `WebApp/src/app`:
 | Call the API | Inject `API_CLIENT` (see `services/example.service.ts`). It adds the access token and `X-Tenant-Id` to every request |
 | Start a background task | `BackgroundTaskService.createTask(type, data)`; progress appears in the top bar. When your own endpoint creates the task, call `BackgroundTaskService.expectTaskStart()` afterwards |
 | Refresh a list when someone else changes it | Turn signals on and register a topic first, see [signals.md](signals.md); then `onServerSignal('items', () => void this.load())` in the constructor |
+| Let people without an account follow one item live | Register a resource topic and a resolver, see [One resource, also without sign-in](signals.md#one-resource-also-without-sign-in); the page waits on the anonymous endpoint |
 | Hide UI by role | `TenantService.hasRole('editor')`. This only hides UI; the API enforces the role |
 | Change the title | `webApp:title` in `appsettings.json` |
 

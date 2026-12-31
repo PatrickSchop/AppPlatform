@@ -19,6 +19,7 @@ start.
 | Off, but the app registers a topic | the host does not start; the error names the topic and `signals:enabled` |
 | On, but the storage setting is missing or invalid | the host does not start; the error names the setting |
 | On, but the table cannot be reached | raising logs an error and does not fail the caller; waiting answers 503, clients back off, and `TaskPoller` polls until it works again |
+| On, and a resource topic has no resolver | the host does not start; the error names the topic and `AddSignalResourceResolver` |
 | Off, and a client calls the wait endpoint | 404 `signals_disabled` |
 | Off, and front-end code subscribes to a topic | `SignalClient` throws an error that names the setting |
 
@@ -44,6 +45,7 @@ await signals.RaiseAsync(Topics.Notes, ct);   // ISignalPublisher
 | `App` | everyone who uses the app |
 | `Tenant` | members of the request's tenant; without tenancy, everyone |
 | `User` | the request's user; needs `TenancyMode.Single` or `Multi` |
+| `Resource` | everyone whom the app's resolver admits to one resource, also without sign-in when the topic allows it |
 
 Code without a request names the target: `signals.RaiseAsync(topic, SignalTarget.Tenant(tenantId))`. A task
 handler does not need that for a tenant topic, because it runs in the tenant of its task. It has no user: for a
@@ -58,6 +60,107 @@ signals.subscribe('notes', () => void load());     // without a framework
 ```
 
 The platform raises `tasks` itself; `TaskPoller` follows it.
+
+## One resource, also without sign-in
+
+A resource topic belongs to one thing: a project, a game, a poll. The app decides who may wait for it, and
+the client says who it is with a header of its own. People who are not signed in may wait for it too, when
+the topic allows it.
+
+The sample `MultiTenantSample` does this for a project. An editor makes a share link for one project; anyone
+who holds the link sees its name and status, live, without signing in.
+
+**The topic.** A resource topic, and `AllowAnonymous` so that the anonymous endpoint serves it:
+
+```csharp
+public static readonly SignalTopic ProjectStatus = new("project-status", SignalScope.Resource)
+{
+    AllowAnonymous = true
+};
+```
+
+**The resolver.** It says which resource a request may wait for, or null to refuse. It is registered once
+per app, and a resource topic without one stops the host:
+
+```csharp
+public sealed class ProjectWaitResolver(ITenantContext tenantContext, ProjectAccess access)
+    : ISignalResourceResolver
+{
+    public async Task<Guid?> ResolveAsync(HttpRequest request, SignalTopic topic, CancellationToken ct)
+    {
+        if (topic.Name != Topics.ProjectStatus.Name)
+        {
+            return null;
+        }
+
+        // A share token opens one project, whoever holds it.
+        if (request.Headers.TryGetValue("X-Share-Token", out var token))
+        {
+            var share = await access.FindShareAsync(token.ToString(), ct);
+            return share?.ProjectId;
+        }
+
+        // A signed-in user may wait for a project of its own tenant.
+        var tenantId = tenantContext.TenantId;
+        if (tenantId is Guid id
+            && request.Headers.TryGetValue("X-Project-Id", out var projectId)
+            && Guid.TryParse(projectId.ToString(), out var wanted))
+        {
+            return await access.OwnsAsync(id, wanted, ct) ? wanted : null;
+        }
+
+        return null;
+    }
+}
+```
+
+**The registration**, in the service builder:
+
+```csharp
+services.AddSignalTopic(Topics.ProjectStatus);
+services.AddSignalResourceResolver<ProjectWaitResolver>();
+```
+
+**Raising.** After the commit, with the id of the resource:
+
+```csharp
+await signals.RaiseAsync(Topics.ProjectStatus, SignalTarget.Resource(id), ct);
+```
+
+**The client.** The token goes in a header of its own, and the client waits on the anonymous endpoint:
+
+```typescript
+const api = new ApiClient({ baseUrl: config.api?.root ?? '' });
+const signals = new SignalClient({ api, enabled: config.signals?.enabled === true, anonymous: true });
+signals.subscribe('project-status', () => { signals.keepAlive(); void loadStatus(); },
+  { headers: () => ({ 'X-Share-Token': token }) });
+```
+
+A page without a build step does the same by hand: it waits on
+`GET /api/signals/anonymous/wait?topic=project-status:<version>` with the header, and reads the status after
+every change. The sample page is `samples/MultiTenantSample/wwwroot/index.html`.
+
+| Rule | What it means |
+|---|---|
+| The id is a GUID that is unique across tenants | the platform does not check that it belongs to the caller's tenant: **the resolver must** |
+| The resolver runs on every wait, for every resource topic | cache its answer, also a refusal, with a limit on the number of entries; do not log the token |
+| `GET /api/signals/wait` | needs sign-in; serves every topic of the app, at most 20 topics in one request |
+| `GET /api/signals/anonymous/wait` | no sign-in; serves only resource topics with `AllowAnonymous`, at most 5 topics in one request |
+| A refusal is a 403 | it names the refused topics and does not tell whether the resource exists |
+
+More:
+
+- **Send a header of your own, not `Authorization`.** A front-end on another origin must add that header to
+  `httpAccessControl:allowHeaders`. That setting replaces the default `Content-Type, Authorization`, so repeat
+  those two.
+- **A page that people only look at** calls `keepAlive()` in the listener and gets a longer `idleAfterMs`, so
+  that it goes on waiting. `hold()` keeps waiting while the tab is hidden, for a screen that must wait anyway;
+  it costs the same running time as a visible tab.
+- **After a refusal** the listener of that topic runs once and waiting for it stops, until a new `subscribe` or
+  a `reset()`.
+- **`keepAlive()` is a new member of `PlatformSignals`**, so a typed test fake needs it.
+- **Access that is withdrawn** ends at the latest after the resolver's cache time plus `waitSeconds`: the
+  client may hear one more change.
 
 ## What to expect
 
@@ -100,6 +203,10 @@ and 5 minutes after the last activity, unless a task runs.
 
 Waiting requests also occupy an instance: by default it handles 100 requests at a time. Azure may add instances much
 earlier: in our measurement, 10 waiting clients were spread over 5.
+
+Anonymous clients cost the same as signed-in ones: they wait on the same endpoint, with the same table. The tick
+reads one row per waited key after a change, and a row per resource and topic stays in the table (a few hundred
+bytes).
 
 ## When to move to Azure SignalR Service
 
