@@ -1,6 +1,6 @@
 # Client signals: tell a waiting front-end within a second that something changed
 
-**Status:** complete on 2026-12-29, released as 0.4.0. Steps: [client-signals-v1/README.md](client-signals-v1/README.md). Progress:
+**Status:** complete on 2026-12-29, released as 0.4.0; repairs in 0.4.1. Steps: [client-signals-v1/README.md](client-signals-v1/README.md). Progress:
 [client-signals-v1-progress.md](client-signals-v1-progress.md).
 
 ## Context

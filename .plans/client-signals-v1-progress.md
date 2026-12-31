@@ -3,8 +3,7 @@
 Plan: [client-signals-v1.md](client-signals-v1.md). Steps:
 [client-signals-v1/](client-signals-v1/README.md).
 
-**Updated:** 2026-12-29. **Tasks done:** 11 of 11. **Next action:** ask the operator whether 0.4.1 may go to main and be released (branch `fix-0.4.1`,
-draft pull request 2).
+**Updated:** 2026-12-31. **Tasks done:** 11 of 11. **Next action:** none; 0.4.0 and 0.4.1 are released.
 
 Tested code of most steps exists as git clones in `runs/DETAIL/scratch-net10` (p01b, p02, p03, p05, p06, p08; each holds
 all changes up to that step). Per step, make `runs/<ID>/start.patch` from it, let the executor apply, complete and test
@@ -43,8 +42,8 @@ check 8 on the management app in production.
 | 7 | Nothing runs unused | PASSED: 0 executions in 80 quiet minutes (1069 in the hour before); the database paused |
 | 8 | Signals off | PASSED: no table, tasks read every 30 s, no request to `signals/wait` |
 
-The release check found three defects outside the signals code. They are repaired as 0.4.1 on branch `fix-0.4.1`
-(ee65abc, draft pull request 2, CI passed), which is not on `main` and not released:
+The release check found three defects outside the signals code. They are repaired in 0.4.1
+(ee65abc, pull request 2), released on 2026-12-31 from c399853:
 
 - **T1**, older than this plan: the template package leaves out files whose name starts with a dot (`WebApp/.npmrc`,
   `.gitignore` and others).
@@ -319,3 +318,6 @@ The release check found three defects outside the signals code. They are repaire
 - 2026-12-29: Run 10c executor `28-exec-cleanup` COMPLETE: resource group `SignalsCheck` and database `signalscheck`
   deleted, no firewall rule existed; the management app is HEALTHY on 0.4.0. Plan complete; last status review
   `29-verify-end`, then the last commit.
+- 2026-12-31: The operator approved 0.4.1. Pull request 2 merged to `main` as c399853; CI and Deploy Management passed;
+  the management app is HEALTHY on 0.4.1. Release `v0.4.1`: three NuGet and three npm packages published (run
+  52939295857). The temporary worktree is removed.
