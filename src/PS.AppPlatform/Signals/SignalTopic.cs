@@ -8,7 +8,12 @@ public enum SignalScope
     /// <summary>The members of one tenant. In TenancyMode.None there are no tenants: the same as App.</summary>
     Tenant,
     /// <summary>One registered user. Needs TenancyMode.Single or Multi.</summary>
-    User
+    User,
+    /// <summary>
+    /// Everyone whom the app's ISignalResourceResolver admits to one resource. The id is a GUID that is
+    /// unique across tenants; the platform does not check the tenant.
+    /// </summary>
+    Resource
 }
 
 /// <summary>
@@ -33,13 +38,37 @@ public sealed record SignalTopic
     public string Name { get; }
     public SignalScope Scope { get; }
 
+    private bool _allowAnonymous;
+
+    /// <summary>
+    /// People who are not signed in may wait for this topic too, when the resolver admits them. Only a
+    /// topic with the scope Resource allows this.
+    /// </summary>
+    public bool AllowAnonymous
+    {
+        get => _allowAnonymous;
+        init
+        {
+            // The constructor has set the scope by now.
+            if (value && Scope != SignalScope.Resource)
+            {
+                throw new ArgumentException(
+                    $"Signal topic '{Name}' may not allow anonymous clients: only the scope " +
+                    $"'{SignalScope.Resource}' allows that.");
+            }
+            _allowAnonymous = value;
+        }
+    }
+
     internal static bool IsValidName(string? name) =>
         name is { Length: > 0 and <= 50 }
         && name[0] is >= 'a' and <= 'z'
         && name.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
 }
 
-/// <summary>Names the tenant or user of a signal, for code that runs without a request (background work).</summary>
+/// <summary>
+/// Names the tenant, user or resource of a signal, for code that runs without a request (background work).
+/// </summary>
 public sealed record SignalTarget
 {
     private SignalTarget(SignalScope scope, Guid id) => (Scope, Id) = (scope, id);
@@ -49,4 +78,10 @@ public sealed record SignalTarget
 
     public static SignalTarget Tenant(Guid tenantId) => new(SignalScope.Tenant, tenantId);
     public static SignalTarget User(Guid userId) => new(SignalScope.User, userId);
+
+    /// <summary>
+    /// The one resource whose changes the client hears. The id is a GUID that is unique across tenants;
+    /// the platform does not check the tenant.
+    /// </summary>
+    public static SignalTarget Resource(Guid resourceId) => new(SignalScope.Resource, resourceId);
 }

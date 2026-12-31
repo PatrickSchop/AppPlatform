@@ -28,7 +28,7 @@ internal sealed class SignalPublisher(
     public Task RaiseAsync(SignalTopic topic, SignalTarget target, CancellationToken ct = default) =>
         RaiseAsync(
             topic,
-            target.Scope == topic.Scope ? SignalKey.Resolve(topic, _mode, target.Id, target.Id) : null);
+            target.Scope == topic.Scope ? SignalKey.Resolve(topic, _mode, target.Id, target.Id, target.Id) : null);
 
     private async Task RaiseAsync(SignalTopic topic, SignalKey? key)
     {
@@ -40,7 +40,7 @@ internal sealed class SignalPublisher(
         if (key is not SignalKey k)
         {
             logger.LogWarning(
-                "Signal {Topic} not raised: its scope is {Scope}, and no matching tenant or user is known here",
+                "Signal {Topic} not raised: its scope is {Scope}, and no matching tenant, user or resource is known here",
                 topic.Name, topic.Scope);
             return;
         }

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Azure.Data.Tables;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,9 +20,12 @@ public class SignalTests
 {
     private static readonly SignalTopic Notes = new("notes", SignalScope.Tenant);
     private static readonly SignalTopic Mine = new("mine", SignalScope.User);
+    private static readonly SignalTopic Game = new("game", SignalScope.Resource);
     private static readonly Guid TenantA = Guid.NewGuid();
     private static readonly Guid TenantB = Guid.NewGuid();
     private static readonly Guid UserA = Guid.NewGuid();
+    private static readonly Guid GameA = Guid.NewGuid();
+    private static readonly Guid GameB = Guid.NewGuid();
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan Long = TimeSpan.FromSeconds(10);
 
@@ -49,17 +53,20 @@ public class SignalTests
         return services.BuildServiceProvider(validateScopes: true);
     }
 
-    private static async Task Raise(ServiceProvider host, SignalTopic topic, Guid? tenantId = null, Guid? userId = null)
+    private static async Task Raise(
+        ServiceProvider host, SignalTopic topic, Guid? tenantId = null, Guid? userId = null, Guid? resourceId = null)
     {
         await using var scope = host.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<TenantContext>();
         if (userId is Guid u && tenantId is Guid ut) context.Set(u, ut, [], []);
         else if (tenantId is Guid t) context.SetSystem(t);
-        await scope.ServiceProvider.GetRequiredService<ISignalPublisher>().RaiseAsync(topic);
+        var publisher = scope.ServiceProvider.GetRequiredService<ISignalPublisher>();
+        if (resourceId is Guid r) await publisher.RaiseAsync(topic, SignalTarget.Resource(r));
+        else await publisher.RaiseAsync(topic);
     }
 
-    private static SignalKey Key(SignalTopic topic, Guid? tenantId = null, Guid? userId = null) =>
-        SignalKey.Resolve(topic, TenancyMode.Multi, tenantId, userId)!.Value;
+    private static SignalKey Key(SignalTopic topic, Guid? tenantId = null, Guid? userId = null, Guid? resourceId = null) =>
+        SignalKey.Resolve(topic, TenancyMode.Multi, tenantId, userId, resourceId)!.Value;
 
     private static Task<IReadOnlyDictionary<SignalKey, string>> Wait(
         ServiceProvider host, SignalKey key, TimeSpan timeout, string known = ISignalTransport.NeverRaised, CancellationToken ct = default) =>
@@ -262,7 +269,11 @@ public class SignalTests
 
     /// <summary>Starts a real host with these settings ("key=value") and topics.</summary>
     private static async Task<Exception?> StartHost(
-        string[] settings, SignalTopic[] topics, TenancyMode mode = TenancyMode.Multi, Action<IServiceProvider>? whenStarted = null)
+        string[] settings,
+        SignalTopic[] topics,
+        TenancyMode mode = TenancyMode.Multi,
+        Action<IServiceProvider>? whenStarted = null,
+        Action<IServiceCollection>? configure = null)
     {
         var builder = Microsoft.Extensions.Hosting.Host.CreateEmptyApplicationBuilder(null);
         builder.Configuration.AddInMemoryCollection(
@@ -271,6 +282,7 @@ public class SignalTests
         builder.Services.AddScoped<ITenantContext, TenantContext>();
         new SignalsServiceBuilder().BuildServices(builder.Services, builder.Configuration);
         foreach (var topic in topics) builder.Services.AddSignalTopic(topic);
+        configure?.Invoke(builder.Services);
 
         using var host = builder.Build();
         var error = await Record.ExceptionAsync(() => host.StartAsync());
@@ -340,6 +352,120 @@ public class SignalTests
         Assert.Contains("per user", (await StartHost(on, [Mine], TenancyMode.None))!.Message);
     }
 
+    [Theory]
+    [InlineData(TenancyMode.Multi)]
+    [InlineData(TenancyMode.Single)]
+    [InlineData(TenancyMode.None)]
+    public void A_resource_topic_has_its_own_partition(TenancyMode mode)
+    {
+        var id = Guid.NewGuid();
+
+        Assert.Equal(new SignalKey($"res-{id:N}", "game"), SignalKey.Resolve(Game, mode, null, null, id)!.Value);
+    }
+
+    [Fact]
+    public void A_resource_topic_without_a_resource_resolves_to_nobody()
+    {
+        Assert.Null(SignalKey.Resolve(Game, TenancyMode.Multi, TenantA, UserA));
+        Assert.Null(SignalKey.Resolve(Game, TenancyMode.Multi, null, null, Guid.Empty));
+    }
+
+    [Theory]
+    [InlineData(SignalScope.App)]
+    [InlineData(SignalScope.Tenant)]
+    [InlineData(SignalScope.User)]
+    public void Only_a_resource_topic_may_be_anonymous(SignalScope scope)
+    {
+        var error = Assert.Throws<ArgumentException>(() => new SignalTopic("x", scope) { AllowAnonymous = true });
+
+        Assert.Contains("'x'", error.Message);
+        Assert.Contains("Resource", error.Message);
+    }
+
+    [Fact]
+    public void A_resource_topic_may_be_anonymous()
+    {
+        Assert.True(new SignalTopic("x", SignalScope.Resource) { AllowAnonymous = true }.AllowAnonymous);
+        Assert.False(new SignalTopic("x", SignalScope.Resource).AllowAnonymous);
+    }
+
+    [Fact]
+    public async Task A_resource_signal_wakes_only_the_waiter_of_that_resource()
+    {
+        await using var host = Host();
+        var mine = Wait(host, Key(Game, null, null, GameA), Long);
+        var other = Wait(host, Key(Game, null, null, GameB), Short);
+
+        await Raise(host, Game, null, null, GameA);
+
+        Assert.Single(await mine);
+        Assert.Empty(await other);
+    }
+
+    [Fact]
+    public async Task Raising_a_resource_topic_without_a_resource_does_nothing_and_warns()
+    {
+        var logger = Substitute.For<ILogger>();
+        var logs = Substitute.For<ILoggerProvider>();
+        logs.CreateLogger(Arg.Any<string>()).Returns(logger);
+        await using var host = Host(logs: logs);
+        var wait = Wait(host, Key(Game, null, null, GameA), Short);
+
+        await Raise(host, Game, TenantA, UserA);
+        await using (var scope = host.CreateAsyncScope())
+        {
+            var publisher = scope.ServiceProvider.GetRequiredService<ISignalPublisher>();
+            await publisher.RaiseAsync(Game, SignalTarget.Tenant(GameA));
+            await publisher.RaiseAsync(Game, SignalTarget.Resource(Guid.Empty));
+        }
+
+        Assert.Empty(await wait);
+        Assert.Equal(
+            3,
+            logger.ReceivedCalls().Count(c => c.GetMethodInfo().Name == "Log" && c.GetArguments()[0] is LogLevel.Warning));
+    }
+
+    [Fact]
+    public async Task A_resource_topic_without_a_resolver_does_not_start()
+    {
+        var error = await StartHost(
+            ["signals:enabled=true", "signals:connectionString=UseDevelopmentStorage=true", "DEV_ENVIRONMENT=development"],
+            [Game]);
+
+        Assert.Contains("'game'", error!.Message);
+        Assert.Contains("AddSignalResourceResolver", error.Message);
+    }
+
+    [Fact]
+    public async Task A_resource_topic_with_a_resolver_starts()
+    {
+        string[] on = ["signals:enabled=true", "signals:connectionString=UseDevelopmentStorage=true", "DEV_ENVIRONMENT=development"];
+
+        Assert.Null(await StartHost(on, [Game], configure: s => s.AddSignalResourceResolver<RefusingResolver>()));
+        Assert.Null(await StartHost(on, [Game], TenancyMode.None, configure: s => s.AddSignalResourceResolver<RefusingResolver>()));
+    }
+
+    [Fact]
+    public async Task Off_with_a_resource_topic_names_the_setting()
+    {
+        var error = await StartHost([], [Game]);
+
+        Assert.Contains("'game'", error!.Message);
+        Assert.Contains("signals:enabled", error.Message);
+    }
+
+    [Fact]
+    public void A_second_resolver_is_refused()
+    {
+        var services = new ServiceCollection();
+        services.AddSignalResourceResolver<RefusingResolver>();
+
+        var error = Assert.Throws<InvalidOperationException>(
+            () => services.AddSignalResourceResolver<AnotherResolver>());
+
+        Assert.Contains(nameof(RefusingResolver), error.Message);
+    }
+
     private class CommandContext(DbContextOptions<CommandContext> options, PlatformAssemblies assemblies)
         : PlatformDbContext(options, assemblies);
 
@@ -392,6 +518,30 @@ public class SignalTests
     }
 
     [AzuriteFact]
+    public async Task Two_hosts_share_a_resource_topic_through_the_table()
+    {
+        var table = "t" + Guid.NewGuid().ToString("N");
+        await using var one = Host(table: table);
+        await using var two = Host(table: table);
+        try
+        {
+            var waitA = Wait(two, Key(Game, null, null, GameA), Long);
+            var waitB = Wait(two, Key(Game, null, null, GameB), TimeSpan.FromSeconds(1));
+            await Until(() => two.GetRequiredService<SignalHub>().IsPolling);
+
+            // The first signal also creates the table.
+            await Raise(one, Game, null, null, GameA);
+
+            Assert.Single(await waitA);
+            Assert.Empty(await waitB);
+        }
+        finally
+        {
+            await new TableServiceClient("UseDevelopmentStorage=true").DeleteTableAsync(table);
+        }
+    }
+
+    [AzuriteFact]
     public async Task Polling_stops_with_the_last_client()
     {
         await using var host = Host(table: "t" + Guid.NewGuid().ToString("N"));
@@ -404,5 +554,19 @@ public class SignalTests
         await Task.WhenAll(first, second);
 
         await Until(() => !hub.IsPolling);
+    }
+
+    /// <summary>A resolver that admits nobody: every resource is refused.</summary>
+    private class RefusingResolver : ISignalResourceResolver
+    {
+        public Task<Guid?> ResolveAsync(HttpRequest request, SignalTopic topic, CancellationToken ct) =>
+            Task.FromResult<Guid?>(null);
+    }
+
+    /// <summary>A second resolver, to show that an app has only one.</summary>
+    private class AnotherResolver : ISignalResourceResolver
+    {
+        public Task<Guid?> ResolveAsync(HttpRequest request, SignalTopic topic, CancellationToken ct) =>
+            Task.FromResult<Guid?>(Guid.NewGuid());
     }
 }

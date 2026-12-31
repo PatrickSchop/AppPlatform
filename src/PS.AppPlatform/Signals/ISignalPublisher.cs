@@ -11,6 +11,9 @@ public interface ISignalPublisher
     /// <summary>Raises the topic for the current request's tenant or user.</summary>
     Task RaiseAsync(SignalTopic topic, CancellationToken ct = default);
 
-    /// <summary>Raises the topic for a named tenant or user.</summary>
+    /// <summary>
+    /// Raises the topic for a named tenant, user or resource. A topic with the scope Resource always
+    /// needs a target: without one nothing is raised.
+    /// </summary>
     Task RaiseAsync(SignalTopic topic, SignalTarget target, CancellationToken ct = default);
 }

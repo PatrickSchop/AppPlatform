@@ -2,14 +2,14 @@
 
 Plan: [resource-signals-v1.md](resource-signals-v1.md). Steps: [resource-signals-v1/](resource-signals-v1/README.md).
 
-**Updated:** 2026-12-31. **Tasks done:** 0 of 6. **Next action:** P01 executor (attempt 1, light).
+**Updated:** 2026-12-31. **Tasks done:** 2 of 6. **Next action:** P03 executor (attempt 1, light), after P02 is published.
 
 Before P01: create branch `resource-signals-v1` from `main`, run the standard commands and record the start counts here.
 
 | Step | Status | Commit | Tests (Management / platform / app-client / Angular / React) | Notes |
 |---|---|---|---|---|
-| P01 | publishing | | 100 / 329 / - / - / - | 1 executor attempt (light); verified; reviewed: ACCEPT |
-| P02 | not started | | | |
+| P01 | done | a84da1c | 100 / 329 / - / - / - | 1 executor attempt; verified; reviewed: ACCEPT; CI: none on branch pushes |
+| P02 | done | (this commit) | 100 / 344 / - / - / - | 1 executor attempt; verified; reviewed: ACCEPT |
 | P03 | not started | | | |
 | P04 | not started | | | |
 | P05 | not started | | | |
@@ -29,3 +29,5 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 - P01: executor a1 (light) complete, verified, reviewed ACCEPT. Open `should`: `ReadTeams` in `ConfigTenantDirectory.cs` accepts
   a blank team name (development directory only).
 - Cost (usd): BASE status 0.05 OpenRouter; P01 executor 0.15 and status 0.02 OpenRouter, review 0.18.
+- CI runs only on pushes to `main` and on pull requests, so the step branch gets none. P06 (A3) expects CI before `main`:
+  that needs a pull request, to be raised with the operator.
