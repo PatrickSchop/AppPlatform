@@ -10,6 +10,7 @@ Azure Functions worker indexing is source-generator based and only sees the curr
 
 - `GetNotificationTasks`, `GetTasks`, `GetTaskStatus`, `CreateTask`, `CheckTasks` â€” background task endpoints
 - `GetSignals`: long polling for signals (`GET /api/signals/wait`)
+- `GetAnonymousSignals`: anonymous long polling for resource signals (`GET /api/signals/anonymous/wait`)
 - `StaticContent` â€” SPA hosting with deep-link fallback and caching
 - `GetWebAppConfiguration` â€” public app config endpoint
 - `GetHealth` â€” health check

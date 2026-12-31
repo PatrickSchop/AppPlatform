@@ -30,6 +30,8 @@ Every `/api/*` endpoint is protected by default. New endpoints default to `[Auth
 
 Anonymous endpoints that currently exist:
 
+- **`GetAnonymousSignals`** — tells an anonymous client that a resource changed, never what; serves only resource
+  topics that opt in (`AllowAnonymous`), and asks the app's resolver on every request
 - **`StaticContent`** — serves the SPA bundle and assets to anyone (nothing sensitive in HTML/CSS/JS)
 - **`GetHealth`** — app health probe for Azure and monitoring (no data exposure)
 - **`GetWebAppConfiguration`** — public app config returned at `/configuration.json` (never put secrets or internal hostnames here)

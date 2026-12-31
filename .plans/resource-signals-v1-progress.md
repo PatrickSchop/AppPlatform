@@ -2,7 +2,7 @@
 
 Plan: [resource-signals-v1.md](resource-signals-v1.md). Steps: [resource-signals-v1/](resource-signals-v1/README.md).
 
-**Updated:** 2026-12-31. **Tasks done:** 2 of 6. **Next action:** P03 executor (attempt 1, light), after P02 is published.
+**Updated:** 2026-12-31. **Tasks done:** 3 of 6. **Next action:** P04 (breakdown, then executor), after P03 is published.
 
 Before P01: create branch `resource-signals-v1` from `main`, run the standard commands and record the start counts here.
 
@@ -10,7 +10,7 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 |---|---|---|---|---|
 | P01 | done | a84da1c | 100 / 329 / - / - / - | 1 executor attempt; verified; reviewed: ACCEPT; CI: none on branch pushes |
 | P02 | done | (this commit) | 100 / 344 / - / - / - | 1 executor attempt; verified; reviewed: ACCEPT |
-| P03 | not started | | | |
+| P03 | done | (this commit) | 100 / 364 / - / - / - | 2 sub-steps (tasks 1+5; 2+3+4), 1 attempt each; verified; reviewed: ACCEPT |
 | P04 | not started | | | |
 | P05 | not started | | | |
 | P06 | not started | | | needs approval: push to `main` and package publishing |
@@ -31,3 +31,5 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 - Cost (usd): BASE status 0.05 OpenRouter; P01 executor 0.15 and status 0.02 OpenRouter, review 0.18.
 - CI runs only on pushes to `main` and on pull requests, so the step branch gets none. P06 (A3) expects CI before `main`:
   that needs a pull request, to be raised with the operator.
+- P03: the plugin was updated during the run (d2247dd): every step now needs `runs/<ID>/breakdown.md`. Open `should`:
+  redundant `catch (OperationCanceledException)` in `SignalEndpoints.cs`; no test for the resolver-cancelled 204 path.

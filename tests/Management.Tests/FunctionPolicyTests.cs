@@ -39,7 +39,7 @@ public class FunctionPolicyTests
     [Fact]
     public void AnonymousCallers_MayCallOnlyThese() =>
         Assert.Equal(
-            ["GetHealth", "GetWebAppConfiguration", "StaticContent"],
+            ["GetAnonymousSignals", "GetHealth", "GetWebAppConfiguration", "StaticContent"],
             Functions
                 .Where(f => On<AllowAnonymousAttribute>(f.Method).Any())
                 .Select(f => f.Name).Order(StringComparer.Ordinal));
