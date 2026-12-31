@@ -2,7 +2,7 @@
 
 Plan: [resource-signals-v1.md](resource-signals-v1.md). Steps: [resource-signals-v1/](resource-signals-v1/README.md).
 
-**Updated:** 2026-12-31. **Tasks done:** 5 of 6. **Next action:** P06 run 1 (no approval); then ask the operator before anything reaches `main`.
+**Updated:** 2026-12-31. **Tasks done:** 5 of 6. **Next action:** P06: final review, then ask the operator (pull request for CI, push to `main`, release).
 
 Before P01: create branch `resource-signals-v1` from `main`, run the standard commands and record the start counts here.
 
@@ -13,7 +13,7 @@ Before P01: create branch `resource-signals-v1` from `main`, run the standard co
 | P03 | done | (this commit) | 100 / 364 / - / - / - | 2 sub-steps (tasks 1+5; 2+3+4), 1 attempt each; verified; reviewed: ACCEPT |
 | P04 | done | (this commit) | 100 / 364 / 156 / 58 / 27 | 3 sub-steps, 1 attempt each (see the incident below); verified; reviewed: ACCEPT |
 | P05 | done | (this commit) | 100 / 364 / 156 / 58 / 27 | 6 sub-steps, sub-step 3 retried after a hard timeout; verified; review: CHANGE (2 must, 1 should), fixed and verified |
-| P06 | not started | | | needs approval: push to `main` and package publishing |
+| P06 | release commit on the branch | (this commit) | 100 / 364 / 156 / 58 / 27 | A1, A2 done and verified; template test ok; nothing released |
 
 ## Log
 

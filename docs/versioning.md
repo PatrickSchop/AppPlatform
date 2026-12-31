@@ -53,6 +53,25 @@ The GitHub Actions publish workflow enforces this by packing both projects in on
 
 ## Release History
 
+### 0.5.0
+
+Adds team names and signals for one resource. An app that uses neither behaves as before.
+
+**New:**
+- `ITenantContext.Teams` and `TenantMembership.Teams` give the user's teams with id and name. `TeamIds` stays what access
+  checks use. `Teams` is empty when the management app is older than 0.5.0: update that first
+  ([multi-tenancy.md](multi-tenancy.md)).
+- A signal topic can belong to one resource, also for people who are not signed in: `SignalScope.Resource`,
+  `ISignalResourceResolver` and `GET /api/signals/anonymous/wait` ([signals.md](signals.md)).
+- `SignalClient`: headers per subscription, `anonymous` and `keepAlive()`. A topic that the server refuses is no longer asked
+  for, until it is subscribed again.
+
+**When you update:**
+- Every app gets the function `GetAnonymousSignals`. Without a resource topic that allows anonymous clients it refuses every
+  request. If your app has a test that lists its anonymous functions, add it.
+- `PlatformSignals` has a new member, `keepAlive()`. A test fake with that type needs it.
+- Update the NuGet and npm packages together.
+
 ### 0.4.1
 
 Repairs three defects. The first and third were also in 0.3.0 and 0.4.0, the second in 0.4.0. Nothing is breaking
